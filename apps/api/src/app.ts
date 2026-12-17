@@ -10,6 +10,7 @@ import { config } from "./lib/config";
 import { AppError } from "./lib/errors";
 import { authPlugin } from "./plugins/auth";
 import { authRoutes } from "./routes/auth";
+import { adminRoutes } from "./routes/admin";
 import { conversationRoutes } from "./routes/conversations";
 import { groupOrderRoutes } from "./routes/group-orders";
 import { meRoutes } from "./routes/me";
@@ -60,6 +61,7 @@ export async function buildApp({ db, logger = true, rateLimit: withRateLimit = t
       await v1.register(meRoutes, { db });
       await v1.register(groupOrderRoutes, { db });
       await v1.register(conversationRoutes, { db });
+      await v1.register(adminRoutes, { db, prefix: "/admin" });
     },
     { prefix: "/v1" },
   );

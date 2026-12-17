@@ -1,0 +1,42 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { createBrowserRouter, RouterProvider } from "react-router";
+import { AuthProvider } from "./auth";
+import { AccountDetailPage } from "./pages/AccountDetail";
+import { AccountsPage } from "./pages/Accounts";
+import { DashboardPage } from "./pages/Dashboard";
+import { Layout } from "./pages/Layout";
+import { Login } from "./pages/Login";
+import { OrderDetailPage } from "./pages/OrderDetail";
+import { OrdersPage } from "./pages/Orders";
+import { ReportsPage } from "./pages/Reports";
+import "./styles.css";
+
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 10_000 } } });
+
+const router = createBrowserRouter([
+  { path: "/connexion", element: <Login /> },
+  {
+    path: "/",
+    element: <Layout />,
+    children: [
+      { index: true, element: <DashboardPage /> },
+      { path: "comptes", element: <AccountsPage /> },
+      { path: "comptes/:id", element: <AccountDetailPage /> },
+      { path: "signalements", element: <ReportsPage /> },
+      { path: "commandes", element: <OrdersPage /> },
+      { path: "commandes/:id", element: <OrderDetailPage /> },
+    ],
+  },
+]);
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <RouterProvider router={router} />
+      </AuthProvider>
+    </QueryClientProvider>
+  </StrictMode>,
+);

@@ -22,6 +22,7 @@ export interface Rendered {
 }
 
 const day = (ymd: unknown) => (typeof ymd === "string" && /^\d{4}-\d{2}-\d{2}$/.test(ymd) ? formatShortFr(endOfParisDay(ymd)) : "");
+const motif = (r: unknown) => String(r ?? "").trim().replace(/[.\s]+$/, "");
 const ROLE: Record<string, string> = { receiver: "réceptionnaire", initiator: "initiateur" };
 
 export function render(event: NotificationEvent, interactionId: string | null, c: TemplateContext): Rendered {
@@ -85,6 +86,20 @@ export function render(event: NotificationEvent, interactionId: string | null, c
       return t(`[CRC] Annulation tardive ${c.ecCode}`, `La commande groupée${at} a été annulée pendant les commandes en cours. Motif : ${String(p.reason ?? "")}`);
     case "crc_totals_mismatch":
       return t("[CRC] Écart de cumuls", `Contrôle nocturne : écart sur ${Array.isArray(p.orders) ? p.orders.length : 0} commande(s).`, "/");
+    case "account_validated":
+      return t(
+        p.reactivated ? "Votre compte est de nouveau actif" : "Bienvenue sur Équidéos Connect",
+        p.reactivated
+          ? "Le service client a réactivé votre compte. Vous pouvez de nouveau utiliser tous les services."
+          : "Votre compte a été validé par le service client Équidéos. Vous pouvez rejoindre ou créer une commande groupée près de chez vous.",
+        "/",
+      );
+    case "account_refused":
+      return t("Votre inscription n'a pas été validée", `Le service client n'a pas pu valider votre compte. Motif : ${motif(p.reason)}. Pour en parler : ${CRC_PHONE}.`, "/");
+    case "account_suspended":
+      return t("Votre compte est suspendu", `Le service client a suspendu votre compte. Motif : ${motif(p.reason)}. Pour en parler : ${CRC_PHONE}.`, "/");
+    case "account_banned":
+      return t("Votre compte est fermé", `Le service client a fermé votre compte. Motif : ${motif(p.reason)}. Pour en parler : ${CRC_PHONE}.`, "/");
     case "crc_message_reported":
       return t(`[CRC] Message signalé ${c.ecCode}`, `Un message a été signalé dans la conversation de la commande groupée${at}.`, "/");
   }

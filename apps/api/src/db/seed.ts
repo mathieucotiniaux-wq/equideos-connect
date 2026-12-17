@@ -8,7 +8,7 @@ import { seedReference } from "./reference";
 import { config } from "../lib/config";
 import { register, setAccountStatus } from "../services/auth";
 import * as cmd from "../services/group-orders/commands";
-import { postMessage } from "../services/conversations";
+import { postMessage, reportMessage } from "../services/conversations";
 import { account } from "./schema";
 import { eq } from "drizzle-orm";
 
@@ -52,6 +52,8 @@ await postMessage({ ...actor("Lou_22"), now: ago(90) }, a.id, "Bonjour à tous !
 await postMessage({ ...actor("Claire_M"), now: ago(60) }, a.id, "Merci Lou. Je pourrai passer le samedi matin, ça te va ?");
 await postMessage({ ...actor("Lou_22"), now: ago(45) }, a.id, "Samedi matin c'est parfait, entre 9 h et midi.");
 await postMessage({ ...actor("Yann_K"), now: ago(10) }, a.id, "Il manque 65 € pour le franco, j'en parle à ma voisine qui a aussi des chevaux.");
+const rude = await postMessage({ ...actor("Hugo.B"), now: ago(8) }, a.id, "Franchement, si c'est pour attendre samedi, autant commander ailleurs. Vous êtes lents.");
+await reportMessage({ ...actor("Claire_M"), now: ago(5) }, rude.id, "Ton agressif envers le groupe");
 
 // Uzel : franco atteint, 372 € / 350 € HT, 5 participants.
 const b = await cmd.createDraft(actor("Elsa_V"), { postalCode: "22460", deadline: addDaysYmd(today, 19), estimateCents: 11_000 });
@@ -65,6 +67,10 @@ await cmd.publish(actor("Marc_P"), c.id);
 
 // Un brouillon non publié.
 await cmd.createDraft(actor("Hugo.B"), { postalCode: "22600", communeInsee: "22370", deadline: addDaysYmd(today, 20), estimateCents: 15_000 });
+
+// Deux inscriptions en attente de validation par le CRC.
+for (const [pseudo, postalCode] of [["Julie_T", "22600"], ["Thomas_B", "56300"]] as const)
+  await register(db, { email: `${pseudo.toLowerCase().replace(/[^a-z0-9]/g, "")}@demo.equideos.test`, password: PASSWORD, pseudo, postalCode, birthDate: "1990-03-21", acceptTerms: true });
 
 console.log(`Démo prête : ${MEMBERS.length} membres + 1 compte CRC, 4 commandes. Mot de passe : ${PASSWORD}`);
 await client.end();

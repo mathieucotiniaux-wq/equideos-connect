@@ -4,7 +4,7 @@
  * 1. Réservation d'un lot (prochaine tentative repoussée de 5 minutes) : deux travailleurs ne prennent jamais la même ligne.
  * 2. Envoi push (tous les appareils connectés du membre) et courriel (adresse du compte).
  * 3. Échec : nouvelle tentative après 2, 4, 8, 16 minutes ; abandon à la 5e. Une notification de plus de 48 h n'est plus envoyée.
- * Un compte qui n'est plus validé (suspendu, banni, anonymisé) ne reçoit rien.
+ * Un compte qui n'est plus validé (suspendu, banni, anonymisé) ne reçoit rien, sauf les courriels sur son compte.
  */
 import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { account, notification, profile, session } from "../db/schema";
@@ -89,7 +89,9 @@ export async function dispatchPending(db: Db, ch: Channels, now: Date = new Date
 
   for (const n of rows) {
     const person = byId.get(n.account_id);
-    if (!person || person.status !== "validated") {
+    // Les courriels sur le compte lui-même (refus, suspension…) partent quel que soit le statut, sauf compte anonymisé.
+    const accountMail = n.event.startsWith("account_") && person?.status !== "anonymized";
+    if (!person || (person.status !== "validated" && !accountMail)) {
       await finish(db, n.id, { push: n.push_status === "pending" ? "skipped" : undefined, email: n.email_status === "pending" ? "skipped" : undefined }, now);
       r.skipped++;
       continue;

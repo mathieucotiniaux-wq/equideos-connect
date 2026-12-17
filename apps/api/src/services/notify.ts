@@ -32,6 +32,10 @@ export const EVENTS = {
   crc_totals_mismatch: { push: false, email: true },
   new_message: { push: true, email: false },
   crc_message_reported: { push: false, email: true },
+  account_validated: { push: false, email: true },
+  account_refused: { push: false, email: true },
+  account_suspended: { push: false, email: true },
+  account_banned: { push: false, email: true },
 } as const;
 export type NotificationEvent = keyof typeof EVENTS;
 
