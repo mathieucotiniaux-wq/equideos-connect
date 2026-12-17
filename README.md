@@ -12,7 +12,7 @@ Documents de référence (hors dépôt) : cahier des charges V3, modèle de donn
 | `packages/shared` | Machine à états, schémas de validation (Zod), statuts, dates à l'heure de Paris, montants. Partagé par l'API et l'application. |
 | `apps/api` | Serveur Fastify (API REST `/v1`, documentation sur `/docs`), base PostgreSQL + PostGIS (Drizzle), travailleur des tâches planifiées (pg-boss). |
 | `apps/mobile` | Application Expo (iOS, Android, web). |
-| `apps/backoffice` | Réservé au back-office du CRC (plus tard). |
+| `apps/backoffice` | Back-office web du CRC (React + Vite). |
 | `infra` | Docker Compose pour le poste local (PostgreSQL + PostGIS, Mailpit). |
 
 ## Démarrer en local
