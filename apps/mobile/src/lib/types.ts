@@ -33,6 +33,7 @@ export interface OrderView extends Omit<OrderSummary, "me"> {
   pendingProposalForMe: { id: string; role: "receiver" | "initiator" } | null;
   progress: { placedCount: number; paidCount: number };
   allowedActions: GroupOrderAction[];
+  conversation: { unread: number; canWrite: boolean } | null;
 }
 
 export interface TodoItem {
@@ -40,4 +41,31 @@ export interface TodoItem {
   orderId: string;
   ecCode: string;
   commune: string;
+}
+
+export interface MessageView {
+  seq: number;
+  id: string;
+  kind: "text" | "system";
+  author: { pseudo: string; isMe: boolean; roles: ("initiator" | "receiver")[] } | null;
+  body: string | null;
+  hidden: boolean;
+  createdAt: string;
+}
+
+export interface MessagePage {
+  items: MessageView[];
+  hasMore: boolean;
+  canWrite: boolean;
+  lastReadSeq: number;
+}
+
+export interface ConversationSummary {
+  orderId: string;
+  ecCode: string;
+  commune: string;
+  status: GroupOrderStatus;
+  canWrite: boolean;
+  unread: number;
+  lastMessage: { preview: string | null; system: boolean; at: string } | null;
 }

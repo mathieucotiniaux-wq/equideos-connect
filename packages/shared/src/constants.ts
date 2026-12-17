@@ -11,3 +11,7 @@ export const EXTENSION_REMINDER_HOURS = 48; // rappel de vote 48 h avant la date
 export const PARIS_TZ = "Europe/Paris";
 export const CRC_PHONE = "02\u00a096\u00a028\u00a036\u00a098";
 export const EQUIDEOS_URL = "https://www.equideos.fr";
+export const MESSAGE_MAX_LENGTH = 2000; // caractères par message de conversation
+export const MESSAGE_PAGE_SIZE = 50;
+/** Une seule notification « nouveau message » par conversation et par membre dans cette fenêtre. */
+export const MESSAGE_NOTIFY_WINDOW_MINUTES = 15;

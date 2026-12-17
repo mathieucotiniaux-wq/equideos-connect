@@ -8,6 +8,7 @@ import { seedReference } from "./reference";
 import { config } from "../lib/config";
 import { register, setAccountStatus } from "../services/auth";
 import * as cmd from "../services/group-orders/commands";
+import { postMessage } from "../services/conversations";
 import { account } from "./schema";
 import { eq } from "drizzle-orm";
 
@@ -42,10 +43,15 @@ const today = parisYmd(new Date());
 
 // Saint-Caradec : recherche de participants, 285 € / 350 € HT, 4 participants.
 const a = await cmd.createDraft(actor("Lou_22"), { postalCode: "22600", communeInsee: "22283", deadline: addDaysYmd(today, 26), estimateCents: 9_000, description: "Livraison à l'écurie des Prés, on se répartit les sacs à l'arrivée." });
-await cmd.publish(actor("Lou_22"), a.id);
-await cmd.join(actor("Claire_M"), a.id, 6_500);
-await cmd.join(actor("Hugo.B"), a.id, 1_000);
-await cmd.join(actor("Yann_K"), a.id, 12_000);
+const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+await cmd.publish({ ...actor("Lou_22"), now: ago(240) }, a.id);
+await cmd.join({ ...actor("Claire_M"), now: ago(200) }, a.id, 6_500);
+await cmd.join({ ...actor("Hugo.B"), now: ago(150) }, a.id, 1_000);
+await cmd.join({ ...actor("Yann_K"), now: ago(120) }, a.id, 12_000);
+await postMessage({ ...actor("Lou_22"), now: ago(90) }, a.id, "Bonjour à tous ! Je réceptionne à l'écurie des Prés, route de Saint-Caradec. Livraison prévue en semaine, je vous préviens dès que c'est arrivé.");
+await postMessage({ ...actor("Claire_M"), now: ago(60) }, a.id, "Merci Lou. Je pourrai passer le samedi matin, ça te va ?");
+await postMessage({ ...actor("Lou_22"), now: ago(45) }, a.id, "Samedi matin c'est parfait, entre 9 h et midi.");
+await postMessage({ ...actor("Yann_K"), now: ago(10) }, a.id, "Il manque 65 € pour le franco, j'en parle à ma voisine qui a aussi des chevaux.");
 
 // Uzel : franco atteint, 372 € / 350 € HT, 5 participants.
 const b = await cmd.createDraft(actor("Elsa_V"), { postalCode: "22460", deadline: addDaysYmd(today, 19), estimateCents: 11_000 });

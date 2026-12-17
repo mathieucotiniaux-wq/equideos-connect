@@ -30,6 +30,7 @@ export default function RootLayout() {
             <Stack.Screen name="commander/nouvelle" options={{ title: "Nouvelle commande" }} />
             <Stack.Screen name="commander/[id]/index" options={{ title: "Commande groupée" }} />
             <Stack.Screen name="commander/[id]/avancement" options={{ title: "Mon avancement" }} />
+            <Stack.Screen name="commander/[id]/conversation" options={{ title: "Conversation du groupe" }} />
           </Stack>
         </AuthProvider>
       </QueryClientProvider>

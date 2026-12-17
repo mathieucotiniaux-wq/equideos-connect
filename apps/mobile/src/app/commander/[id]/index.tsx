@@ -168,6 +168,22 @@ export default function FicheCommande() {
         <EquideosLink />
       </Card>
 
+      {o.conversation ? (
+        <Card>
+          <SectionLabel>Conversation du groupe</SectionLabel>
+          <P small muted>
+            {o.conversation.unread
+              ? `${o.conversation.unread} message${o.conversation.unread > 1 ? "s" : ""} non lu${o.conversation.unread > 1 ? "s" : ""}.`
+              : "Pour s'organiser : récupération, horaires, adresse du réceptionnaire."}
+          </P>
+          <Button
+            label={o.conversation.unread ? `Ouvrir la conversation (${o.conversation.unread})` : "Ouvrir la conversation"}
+            kind={o.conversation.unread ? "primary" : "secondary"}
+            onPress={() => router.push(`/commander/${o.id}/conversation`)}
+          />
+        </Card>
+      ) : null}
+
       {o.participants ? (
         <Card>
           <View style={{ flexDirection: "row", justifyContent: "space-between" }}>

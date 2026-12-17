@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_ESTIMATE_CENTS } from "./constants";
+import { MAX_ESTIMATE_CENTS, MESSAGE_MAX_LENGTH } from "./constants";
 import { PROPOSAL_ROLES } from "./enums";
 
 export const ymdSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date attendue au format AAAA-MM-JJ");
@@ -60,3 +60,25 @@ export const voteBody = z.object({ accept: z.boolean() });
 export const roleProposalBody = z.object({ role: z.enum(PROPOSAL_ROLES), candidatePseudo: z.string().trim().min(1) });
 
 export const listScope = z.enum(["nearby", "mine"]);
+
+/* Conversations */
+/** Retire les caractères de contrôle (sauf retours à la ligne) et les lignes vides en trop. */
+const cleanMessage = (s: string) =>
+  s
+    .replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+export const messageBody = z.object({
+  body: z
+    .string()
+    .transform(cleanMessage)
+    .pipe(z.string().min(1, "Message vide").max(MESSAGE_MAX_LENGTH, `${MESSAGE_MAX_LENGTH} caractères au plus`)),
+});
+export const messagesQuery = z.object({
+  /** Messages plus anciens que ce numéro (remonter l'historique). */
+  before: z.coerce.number().int().positive().optional(),
+  /** Messages plus récents que ce numéro (actualisation). */
+  after: z.coerce.number().int().nonnegative().optional(),
+});
+export const markReadBody = z.object({ upToSeq: z.number().int().nonnegative() });
+export const reportBody = z.object({ reason: reasonSchema });

@@ -29,6 +29,8 @@ export const EVENTS = {
   crc_forced_close: { push: false, email: true },
   crc_late_cancellation: { push: false, email: true },
   crc_totals_mismatch: { push: false, email: true },
+  new_message: { push: true, email: false },
+  crc_message_reported: { push: false, email: true },
 } as const;
 export type NotificationEvent = keyof typeof EVENTS;
 

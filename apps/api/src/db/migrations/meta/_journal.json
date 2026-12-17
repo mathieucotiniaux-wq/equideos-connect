@@ -15,6 +15,20 @@
       "when": 1797518898315,
       "tag": "0001_guards_and_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797520531609,
+      "tag": "0002_conversations",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797520536945,
+      "tag": "0003_conversation_guards",
+      "breakpoints": true
     }
   ]
 }

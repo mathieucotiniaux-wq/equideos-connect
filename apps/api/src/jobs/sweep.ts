@@ -18,6 +18,7 @@ import type { Db, Tx } from "../db/client";
 import { audit } from "../services/audit";
 import { crcAccounts, notify } from "../services/notify";
 import { closeOrder, revokePendingProposals } from "../services/group-orders/commands";
+import { postSystemMessage } from "../services/conversations";
 import { activeParticipantIds, computeTotals, loadOrderForUpdate, recompute, type OrderRow } from "../services/group-orders/core";
 
 const DAY = 86_400_000;
@@ -63,6 +64,7 @@ async function handleDeadlines(db: Db, now: Date, r: SweepReport) {
         await closeOrder(tx, order, "expired", now, "order_expired");
         await recompute(tx, { ...order, status: "expired" }, now, null);
         await systemAudit(tx, order, "expire", { status: "seeking" }, { status: "expired" });
+        await postSystemMessage(tx, id, "Date limite passée sans atteindre le franco : la commande groupée a expiré.", now);
         await notify(tx, others, "expired", { interactionId: id, payload });
         // Décision du 17/12 : ceux qui ont déjà réglé reçoivent une proposition de solution avec le CRC.
         await notify(tx, paid, "expired_paid", { interactionId: id, payload });
@@ -75,6 +77,7 @@ async function handleDeadlines(db: Db, now: Date, r: SweepReport) {
           .where(and(eq(deadlineExtension.interactionId, id), eq(deadlineExtension.status, "pending")));
         await revokePendingProposals(tx, id, now);
         await systemAudit(tx, order, "deadline_reached", { status: "franco_reached" }, { status: "ordering" });
+        await postSystemMessage(tx, id, "Date limite atteinte : les inscriptions sont closes. Pensez à déclarer votre commande passée, puis réglée.", now);
         await notify(tx, await activeParticipantIds(tx, id), "deadline_reached", { interactionId: id, payload });
         await recompute(tx, { ...order, status: "ordering" }, now, null);
         r.ordering++;

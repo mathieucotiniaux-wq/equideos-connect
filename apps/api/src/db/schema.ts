@@ -386,3 +386,75 @@ export const idempotencyKey = pgTable(
   },
   (t) => [primaryKey({ columns: [t.accountId, t.key] })],
 );
+
+/* ───────────── Conversations (socle : une conversation de groupe par interaction) ───────────── */
+
+export const conversation = pgTable(
+  "conversation",
+  {
+    id: id(),
+    interactionId: uuid("interaction_id").notNull().references(() => interaction.id),
+    /** « group » pour Commander ensemble ; « private » viendra avec Trouver un relais et Se dépanner. */
+    kind: text("kind").notNull().default("group"),
+    createdAt: createdAt(),
+    lastMessageAt: ts("last_message_at"),
+  },
+  (t) => [
+    uniqueIndex("conversation_one_group_idx").on(t.interactionId).where(sql`kind = 'group'`),
+    check("conversation_kind_check", sql`${t.kind} IN ('group', 'private')`),
+  ],
+);
+
+export const conversationMessage = pgTable(
+  "conversation_message",
+  {
+    id: id(),
+    /** Ordre d'arrivée, sert de curseur de pagination. */
+    seq: bigserial("seq", { mode: "number" }).notNull().unique(),
+    conversationId: uuid("conversation_id").notNull().references(() => conversation.id),
+    /** Nul pour un message du système (« Claire_M a rejoint la commande »). */
+    authorId: uuid("author_id").references(() => account.id),
+    kind: text("kind").notNull().default("text"),
+    body: text("body").notNull(),
+    createdAt: createdAt(),
+    /** Masqué par le CRC après signalement : le texte n'est plus servi, la trace reste. */
+    hiddenAt: ts("hidden_at"),
+    hiddenBy: uuid("hidden_by").references(() => account.id),
+    hiddenReason: text("hidden_reason"),
+  },
+  (t) => [
+    index("conversation_message_conv_idx").on(t.conversationId, t.seq),
+    check("conversation_message_kind_check", sql`${t.kind} IN ('text', 'system')`),
+    check("conversation_message_body_check", sql`char_length(${t.body}) BETWEEN 1 AND 2000`),
+    check("conversation_message_author_check", sql`(${t.kind} = 'system') = (${t.authorId} IS NULL)`),
+  ],
+);
+
+export const conversationRead = pgTable(
+  "conversation_read",
+  {
+    conversationId: uuid("conversation_id").notNull().references(() => conversation.id),
+    accountId: uuid("account_id").notNull().references(() => account.id),
+    lastReadSeq: integer("last_read_seq").notNull().default(0),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.conversationId, t.accountId] })],
+);
+
+export const messageReport = pgTable(
+  "message_report",
+  {
+    id: id(),
+    messageId: uuid("message_id").notNull().references(() => conversationMessage.id),
+    reporterId: uuid("reporter_id").notNull().references(() => account.id),
+    reason: text("reason").notNull(),
+    createdAt: createdAt(),
+    handledAt: ts("handled_at"),
+    handledBy: uuid("handled_by").references(() => account.id),
+    decision: text("decision"),
+  },
+  (t) => [
+    uniqueIndex("message_report_once_idx").on(t.messageId, t.reporterId),
+    index("message_report_open_idx").on(t.createdAt).where(sql`handled_at IS NULL`),
+  ],
+);

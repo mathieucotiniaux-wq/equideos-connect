@@ -31,6 +31,7 @@ pnpm mobile           # application Expo
 ```
 
 Valider un compte en attendant le back-office : `pnpm --filter @equideos/api cli account:validate <email>`.
+Signalements de messages : `pnpm --filter @equideos/api cli reports`, puis `cli message:hide <id> <motif>` pour masquer un message (il reste en base, tracé au journal).
 
 ## Tests
 

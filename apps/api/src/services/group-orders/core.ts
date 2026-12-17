@@ -26,6 +26,7 @@ import { AppError, notFound } from "../../lib/errors";
 import { isCrc, type Actor } from "../actor";
 import { audit } from "../audit";
 import { notify } from "../notify";
+import { postSystemMessage } from "../conversations";
 
 export const ACTIVE: ParticipationStatus[] = ["interested", "placed", "paid"];
 
@@ -249,16 +250,19 @@ export async function recompute(tx: Tx, order: OrderRow, now: Date, actorId: str
     status = "franco_reached";
     patch.francoReachedAt = order.francoReachedAt ?? now;
     await notify(tx, await participants(), "franco_reached", { interactionId: order.interactionId, payload: { ecCode: order.ecCode } });
+    await postSystemMessage(tx, order.interactionId, "Franco atteint : chacun peut passer sa commande sur equideos.fr.", now);
   } else if (status === "franco_reached" && beforeDeadline && t.totalCents < order.thresholdCents) {
     status = "seeking";
     await notify(tx, [order.initiatorId], "below_threshold", {
       interactionId: order.interactionId,
       payload: { ecCode: order.ecCode, missingCents: order.thresholdCents - t.totalCents },
     });
+    await postSystemMessage(tx, order.interactionId, "La commande est repassée sous le franco.", now);
   } else if (status === "ordering" && t.participantCount > 0 && t.paidCount === t.participantCount) {
     status = "completed";
     patch.completedAt = now;
     await notify(tx, await participants(), "completed", { interactionId: order.interactionId, payload: { ecCode: order.ecCode } });
+    await postSystemMessage(tx, order.interactionId, "Tout le monde a réglé sa commande : en attente de livraison.", now);
   }
 
   if (status !== order.status) {
@@ -283,4 +287,9 @@ export function roundDistanceKm(meters: number): number {
   const km = meters / 1000;
   if (km <= 10) return Math.max(1, Math.round(km));
   return Math.round(km / 5) * 5;
+}
+
+export async function pseudoOf(tx: Tx, accountId: string): Promise<string> {
+  const rows = await tx.execute<{ pseudo: string }>(sql`SELECT pseudo FROM profile WHERE account_id = ${accountId}`);
+  return rows[0]?.pseudo ?? "Un membre";
 }

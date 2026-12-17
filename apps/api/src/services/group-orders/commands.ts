@@ -30,11 +30,13 @@ import { actorRole, type Actor } from "../actor";
 import { audit } from "../audit";
 import { crcAccounts, notify } from "../notify";
 import { findCommuneByPostalCode, lookupZone, type ZoneLookup } from "../zones";
+import { postSystemMessage } from "../conversations";
 import {
   ACTIVE,
   activeParticipantIds,
   assertCan,
   loadForAction,
+  pseudoOf,
   recompute,
   type OrderRow,
   type ViewerState,
@@ -237,6 +239,7 @@ export async function cancelOrder(c: Ctx, id: string, reason: string): Promise<v
     await tx.update(groupOrder).set({ cancelReason: reason }).where(eq(groupOrder.interactionId, id));
     await recompute(tx, { ...order, status: "cancelled" }, now, c.actor.accountId);
     await log(c, order, "cancel", { status: order.status }, { status: "cancelled" }, reason)(tx);
+    await postSystemMessage(tx, id, "La commande groupée a été annulée par l'initiateur.", now);
     await notify(tx, others, "order_cancelled", { interactionId: id, payload: { ecCode: order.ecCode, reason } });
     if (order.status === "ordering")
       await notify(tx, await crcAccounts(tx), "crc_late_cancellation", { interactionId: id, payload: { ecCode: order.ecCode, reason } });
@@ -428,6 +431,7 @@ export async function declareDelivered(c: Ctx, id: string): Promise<void> {
     assertCan("declare_delivered", order, viewer, now);
     await tx.update(groupOrder).set({ status: "delivered", deliveredAt: now }).where(eq(groupOrder.interactionId, id));
     await log(c, order, "delivered", { status: order.status }, { status: "delivered" })(tx);
+    await postSystemMessage(tx, id, "Livraison effectuée chez le réceptionnaire.", now);
     await notify(tx, await activeParticipantIds(tx, id), "delivered", { interactionId: id, payload: { ecCode: order.ecCode } });
   });
 }
@@ -467,6 +471,7 @@ export async function join(c: Ctx, id: string, estimateCents: number): Promise<v
     await tx.insert(groupOrderParticipation).values({ participationId: p!.id, estimateCents });
     await log(c, order, "join", null, { estimateCents })(tx);
     await notify(tx, [order.initiatorId], "member_joined", { interactionId: id, payload: { ecCode: order.ecCode } });
+    await postSystemMessage(tx, id, `${await pseudoOf(tx, c.actor.accountId)} a rejoint la commande.`, now);
     await recompute(tx, order, now, c.actor.accountId);
   });
 }
@@ -500,6 +505,7 @@ export async function withdraw(c: Ctx, id: string, confirmBelowThreshold?: boole
       await notify(tx, [order.initiatorId], "receiver_left", { interactionId: id, payload: { ecCode: order.ecCode } });
     }
     await log(c, order, "withdraw", { status: my.status, estimateCents: my.estimateCents }, { status: "withdrawn" })(tx);
+    await postSystemMessage(tx, id, `${await pseudoOf(tx, c.actor.accountId)} a quitté la commande.`, now);
     const after = await recompute(tx, current, now, c.actor.accountId);
     if (viewer.pendingExtension) await settleExtension(tx, after, viewer.pendingExtension, now);
   });
@@ -546,6 +552,7 @@ export async function cancelMyOrder(c: Ctx, id: string, reason: string): Promise
       await notify(tx, [order.initiatorId], "receiver_left", { interactionId: id, payload: { ecCode: order.ecCode } });
     }
     await log(c, order, "cancel_my_order", { status: my.status }, { status: "cancelled" }, reason)(tx);
+    await postSystemMessage(tx, id, `${await pseudoOf(tx, c.actor.accountId)} a annulé sa commande.`, now);
     if (order.initiatorId !== c.actor.accountId)
       await notify(tx, [order.initiatorId], "participant_cancelled", { interactionId: id, payload: { ecCode: order.ecCode } });
     await recompute(tx, order, now, c.actor.accountId);

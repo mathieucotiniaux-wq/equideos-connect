@@ -19,6 +19,7 @@ import { auditLog } from "../../db/schema";
 import { notFound } from "../../lib/errors";
 import type { Actor } from "../actor";
 import { lookupZone } from "../zones";
+import { conversationBadge } from "../conversations";
 import { actionContext, canView, isInsider, loadOrder, loadViewer, roundDistanceKm, type OrderRow, type ViewerState } from "./core";
 
 export interface OrderSummary {
@@ -45,6 +46,8 @@ export interface OrderView extends OrderSummary {
   pendingProposalForMe: { id: string; role: "receiver" | "initiator" } | null;
   progress: { placedCount: number; paidCount: number };
   allowedActions: GroupOrderAction[];
+  /** Conversation de groupe : null si le demandeur n'en est pas membre. */
+  conversation: { unread: number; canWrite: boolean } | null;
 }
 
 async function communeLabel(tx: Tx, insee: string): Promise<string> {
@@ -144,6 +147,7 @@ async function buildView(tx: Tx, order: OrderRow, v: ViewerState, now: Date): Pr
       paidCount: rows.filter((r) => r.status === "paid").length,
     },
     allowedActions: allowedActions(actionContext(order, v, now)),
+    conversation: await conversationBadge(tx, order, v.actor.accountId),
   };
 }
 
