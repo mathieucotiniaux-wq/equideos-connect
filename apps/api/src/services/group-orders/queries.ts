@@ -194,7 +194,7 @@ const baseSelect = (accountId: string) => sql`
          go.threshold_cents, go.total_cents, go.placed_cents, go.paid_cents, go.participant_count,
          (SELECT pa.status FROM participation pa WHERE pa.interaction_id = i.id AND pa.account_id = ${accountId}
             ORDER BY pa.joined_at DESC, pa.id DESC LIMIT 1) AS my_status,
-         i.initiator_id, go.receiver_id, i.lat, i.lon
+         i.initiator_id, go.receiver_id, i.lat, i.lon, i.commune_insee
   FROM group_order go
   JOIN interaction i ON i.id = go.interaction_id
   JOIN commune c ON c.insee = i.commune_insee
@@ -235,15 +235,42 @@ export async function listMine(db: Db, actor: Actor): Promise<OrderSummary[]> {
 }
 
 /** Points de la carte : commune de livraison seulement, jamais d'adresse. */
-export async function mapPoints(db: Db, actor: Actor, bbox: [number, number, number, number], now: Date = new Date()) {
+export interface MapGroup {
+  /** Code INSEE de la commune : un repère par commune, jamais de position plus précise. */
+  key: string;
+  commune: string;
+  lat: number;
+  lon: number;
+  items: (OrderSummary & { service: "group_order" })[];
+}
+
+/**
+ * Carte : commandes visibles dans le cadre, regroupées par commune (même point pour toutes les commandes d'une commune).
+ * Renvoie aussi le centre approximatif du membre (sa commune) et son rayon, pour cadrer la carte au premier affichage.
+ */
+export async function mapView(db: Db, actor: Actor, bbox: [number, number, number, number], now: Date = new Date()) {
   const [minLon, minLat, maxLon, maxLat] = bbox;
   const hideBefore = new Date(now.getTime() - MAP_HIDE_AFTER_HOURS * 3600_000);
-  const rows = await db.execute<ListRow & { lat: number; lon: number }>(sql`${baseSelect(actor.accountId)}
+  const rows = await db.execute<ListRow & { lat: number; lon: number; commune_insee: string }>(sql`${baseSelect(actor.accountId)}
     WHERE go.status IN ('seeking', 'franco_reached', 'ordering', 'expired') AND i.deadline_at >= ${hideBefore.toISOString()}::timestamptz
       AND i.lon BETWEEN ${minLon} AND ${maxLon} AND i.lat BETWEEN ${minLat} AND ${maxLat}
       AND ${notBlocked(actor.accountId)}
+    ORDER BY i.deadline_at
     LIMIT 500`);
-  return rows.map((r) => ({ service: "group_order" as const, ...toSummary(r, actor.accountId), lat: Number(r.lat), lon: Number(r.lon) }));
+  const groups = new Map<string, MapGroup>();
+  for (const r of rows) {
+    const key = r.commune_insee;
+    const g = groups.get(key) ?? { key, commune: `${r.commune} (${r.department})`, lat: Number(r.lat), lon: Number(r.lon), items: [] };
+    g.items.push({ service: "group_order", ...toSummary(r, actor.accountId) });
+    groups.set(key, g);
+  }
+  const [me] = await db.select({ lat: profile.lat, lon: profile.lon, radiusKm: profile.radiusKm }).from(profile).where(eq(profile.accountId, actor.accountId));
+  return {
+    center: me ? { lat: me.lat, lon: me.lon } : null,
+    radiusKm: me?.radiusKm ?? 30,
+    groups: [...groups.values()],
+    truncated: rows.length === 500,
+  };
 }
 
 /* ───────────── Accueil et activité ───────────── */

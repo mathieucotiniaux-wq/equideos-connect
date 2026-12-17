@@ -20,7 +20,7 @@ import { AppError } from "../lib/errors";
 import { requireMember } from "../plugins/auth";
 import { registerIdempotency } from "../plugins/idempotency";
 import * as cmd from "../services/group-orders/commands";
-import { getOrderView, listMine, listNearby, listSimilar, mapPoints, myAmountHistory } from "../services/group-orders/queries";
+import { getOrderView, listMine, listNearby, listSimilar, mapView, myAmountHistory } from "../services/group-orders/queries";
 import { communesByPostalCode, lookupZone } from "../services/zones";
 
 const idParam = z.object({ id: z.uuid() });
@@ -117,7 +117,10 @@ export const groupOrderRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, {
     },
     async (req) => {
       const bbox = req.query.bbox.split(",").map(Number) as [number, number, number, number];
-      return { items: await mapPoints(db, requireMember(req), bbox) };
+      const [minLon, minLat, maxLon, maxLat] = bbox;
+      if (minLon >= maxLon || minLat >= maxLat || maxLon - minLon > 20 || maxLat - minLat > 15)
+        throw new AppError(400, "BBOX_INVALID", "Zone de carte invalide ou trop grande.");
+      return mapView(db, requireMember(req), bbox);
     },
   );
 };

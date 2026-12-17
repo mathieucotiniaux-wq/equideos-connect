@@ -30,6 +30,8 @@ pnpm api:worker       # tâches planifiées (balayage toutes les 5 min)
 pnpm mobile           # application Expo
 ```
 
+La carte utilise MapLibre avec le Plan IGN (Géoplateforme, sans clé). Sur le web, elle marche tout de suite ; sur téléphone, il faut une version de développement de l'app (`npx expo run:ios` ou `run:android`), car Expo Go n'embarque pas MapLibre.
+
 Valider un compte en attendant le back-office : `pnpm --filter @equideos/api cli account:validate <email>`.
 Signalements de messages : `pnpm --filter @equideos/api cli reports`, puis `cli message:hide <id> <motif>` pour masquer un message (il reste en base, tracé au journal).
 
