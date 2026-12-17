@@ -23,7 +23,8 @@ export const IGN_STYLE = {
   },
   layers: [
     { id: "fond", type: "background", paint: { "background-color": "#F2F1EC" } },
-    { id: "plan-ign", type: "raster", source: "planIgn" },
+    // Fond en gris : les routes du Plan IGN sont orange, les repères des services doivent ressortir.
+    { id: "plan-ign", type: "raster", source: "planIgn", paint: { "raster-saturation": -1, "raster-opacity": 0.9 } },
   ],
 } as const;
 
