@@ -4,6 +4,7 @@ import { Tabs } from "expo-router/tabs";
 import { Text, type ColorValue } from "react-native";
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
+import { usePushNotifications } from "../../lib/push";
 import type { ConversationSummary } from "../../lib/types";
 import { colors } from "../../lib/theme";
 
@@ -19,6 +20,7 @@ export default function TabsLayout() {
     enabled: ready,
     refetchInterval: 60_000,
   });
+  usePushNotifications(ready);
   const unread = conversations.data?.items.reduce((n, c) => n + c.unread, 0) ?? 0;
   if (state.status === "signedOut") return <Redirect href="/connexion" />;
   if (state.status === "signedIn" && state.me.status !== "validated") return <Redirect href="/attente" />;

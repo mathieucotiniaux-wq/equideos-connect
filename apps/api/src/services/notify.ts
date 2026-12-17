@@ -1,6 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { account, notification, notificationPreference } from "../db/schema";
 import type { Tx } from "../db/client";
+import { MEMBER_NOTIFICATION_EVENTS } from "@equideos/shared";
 
 /** Événements de Commander ensemble et canal par défaut (voir la spécification). */
 export const EVENTS = {
@@ -34,6 +35,37 @@ export const EVENTS = {
 } as const;
 export type NotificationEvent = keyof typeof EVENTS;
 
+const LOCKED = new Set<string>(MEMBER_NOTIFICATION_EVENTS.filter((e) => "locked" in e && e.locked).map((e) => e.event));
+
+/** Réglages effectifs d'un membre : son choix s'il en a fait un, sinon le réglage par défaut. */
+export async function memberPreferences(tx: Tx, accountId: string) {
+  const rows = await tx
+    .select()
+    .from(notificationPreference)
+    .where(and(eq(notificationPreference.accountId, accountId), eq(notificationPreference.service, "group_order")));
+  const mine = new Map(rows.map((r) => [r.event, r]));
+  return MEMBER_NOTIFICATION_EVENTS.map((e) => {
+    const locked = "locked" in e && e.locked === true;
+    const def = EVENTS[e.event];
+    const p = locked ? undefined : mine.get(e.event);
+    return { event: e.event, label: e.label, locked, push: p?.push ?? def.push, email: p?.email ?? def.email };
+  });
+}
+
+export async function savePreferences(tx: Tx, accountId: string, items: { event: string; push: boolean; email: boolean }[]) {
+  const allowed = new Set<string>(MEMBER_NOTIFICATION_EVENTS.filter((e) => !LOCKED.has(e.event)).map((e) => e.event));
+  for (const it of items) {
+    if (!allowed.has(it.event)) continue;
+    await tx
+      .insert(notificationPreference)
+      .values({ accountId, service: "group_order", event: it.event, push: it.push, email: it.email })
+      .onConflictDoUpdate({
+        target: [notificationPreference.accountId, notificationPreference.service, notificationPreference.event],
+        set: { push: it.push, email: it.email },
+      });
+  }
+}
+
 export interface NotifyOptions {
   interactionId?: string;
   payload?: Record<string, unknown>;
@@ -54,7 +86,8 @@ export async function notify(tx: Tx, recipients: string[], event: NotificationEv
     .where(and(inArray(notificationPreference.accountId, unique), eq(notificationPreference.service, "group_order"), eq(notificationPreference.event, event)));
   const byAccount = new Map(prefs.map((p) => [p.accountId, p]));
   const rows = unique.map((accountId) => {
-    const pref = byAccount.get(accountId);
+    // Une notification « verrouillée » part toujours selon le réglage par défaut.
+    const pref = LOCKED.has(event) ? undefined : byAccount.get(accountId);
     const push = pref?.push ?? EVENTS[event].push;
     const email = pref?.email ?? EVENTS[event].email;
     return {

@@ -4,6 +4,8 @@ import { config } from "./lib/config";
 import { setAccountStatus } from "./services/auth";
 import { checkTotals, sweep } from "./jobs/sweep";
 import { hideMessage } from "./services/conversations";
+import { dispatchPending } from "./notifications/dispatch";
+import { channelsFromConfig } from "./notifications/channels";
 import { sql } from "drizzle-orm";
 
 const [command, arg, ...rest] = process.argv.slice(2);
@@ -24,6 +26,9 @@ try {
     case "check-totals":
       console.log(await checkTotals(db));
       break;
+    case "notifications:send":
+      console.log(await dispatchPending(db, channelsFromConfig()));
+      break;
     case "reports": {
       const rows = await db.execute(sql`
         SELECT r.created_at, r.message_id, r.reason, m.body, pr.pseudo AS author
@@ -40,7 +45,7 @@ try {
       break;
     }
     default:
-      console.log("Commandes : account:validate <email> | account:refuse <email> | sweep | check-totals | reports | message:hide <id> [motif]");
+      console.log("Commandes : account:validate <email> | account:refuse <email> | sweep | check-totals | notifications:send | reports | message:hide <id> [motif]");
   }
 } finally {
   await client.end();

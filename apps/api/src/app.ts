@@ -32,7 +32,7 @@ export async function buildApp({ db, logger = true, rateLimit: withRateLimit = t
   app.setSerializerCompiler(serializerCompiler);
 
   await app.register(cookie);
-  await app.register(cors, { origin: config.corsOrigins, credentials: true });
+  await app.register(cors, { origin: config.corsOrigins, credentials: true, methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"] });
   if (withRateLimit) await app.register(rateLimit, { max: 60, timeWindow: "1 minute", keyGenerator: (req) => req.auth?.accountId ?? req.ip });
   await app.register(swagger, {
     openapi: { info: { title: "Équidéos Connect API", version: "1.0.0", description: "API de l'application Équidéos Connect (montants en centimes HT)." } },

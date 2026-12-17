@@ -1,7 +1,7 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
-import { postalCodeSchema } from "@equideos/shared";
+import { notificationPreferencesBody, postalCodeSchema } from "@equideos/shared";
 import { account, notification, profile } from "../db/schema";
 import type { Db } from "../db/client";
 import { AppError, unauthorized } from "../lib/errors";
@@ -9,6 +9,7 @@ import { requireMember } from "../plugins/auth";
 import { setPushToken } from "../services/auth";
 import { listMine, todo } from "../services/group-orders/queries";
 import { findCommuneByPostalCode } from "../services/zones";
+import { memberPreferences, savePreferences } from "../services/notify";
 
 export const meRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) => {
   /** Accessible aussi aux comptes en attente : l'écran « Compte en validation » en a besoin. */
@@ -56,6 +57,16 @@ export const meRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) =
       current: orders.filter((o) => !done.includes(o.status)).map((o) => ({ service: "group_order", ...o })),
       history: orders.filter((o) => done.includes(o.status)).map((o) => ({ service: "group_order", ...o })),
     };
+  });
+
+  app.get("/me/notification-preferences", { schema: { tags: ["Notifications"] } }, async (req) => ({
+    items: await memberPreferences(db, requireMember(req).accountId),
+  }));
+
+  app.put("/me/notification-preferences", { schema: { tags: ["Notifications"], body: notificationPreferencesBody } }, async (req) => {
+    const actor = requireMember(req);
+    await db.transaction((tx) => savePreferences(tx, actor.accountId, req.body.items));
+    return { items: await memberPreferences(db, actor.accountId) };
   });
 
   app.get("/notifications", { schema: { tags: ["Notifications"] } }, async (req) => {

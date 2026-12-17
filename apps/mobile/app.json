@@ -26,7 +26,13 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      "@maplibre/maplibre-react-native"
+      "@maplibre/maplibre-react-native",
+      [
+        "expo-notifications",
+        {
+          "color": "#ED8B00"
+        }
+      ]
     ],
     "scheme": "equideosconnect",
     "experiments": {

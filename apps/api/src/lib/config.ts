@@ -12,4 +12,12 @@ export const config = {
   cookieSecure: process.env.COOKIE_SECURE !== "false",
   corsOrigins: (process.env.CORS_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
   sessionIdleDays: 60,
+  /** Adresse de l'app web, pour les liens des courriels. */
+  appUrl: process.env.APP_URL ?? "http://localhost:8081",
+  /** Serveur d'envoi des courriels ; en local, Mailpit (interface sur http://localhost:8025). Vide : pas d'envoi. */
+  smtpUrl: process.env.SMTP_URL ?? (process.env.NODE_ENV === "production" ? "" : "smtp://localhost:1025"),
+  mailFrom: process.env.MAIL_FROM ?? "Équidéos Connect <ne-pas-repondre@equideos-connect.local>",
+  /** Envoi push par le service Expo ; « false » pour le couper. Le jeton d'accès Expo est facultatif. */
+  pushEnabled: process.env.PUSH_ENABLED !== "false",
+  expoAccessToken: process.env.EXPO_ACCESS_TOKEN || undefined,
 };

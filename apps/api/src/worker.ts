@@ -1,11 +1,13 @@
 /**
  * Travailleur : balayage des échéances toutes les 5 minutes et contrôle nocturne des cumuls (pg-boss).
- * En local, les notifications sont seulement écrites en base (l'envoi push/courriel sera branché plus tard).
+ * et envoi des notifications chaque minute (push par le service Expo, courriel par SMTP ; Mailpit en local).
  */
 import { PgBoss } from "pg-boss";
 import { createDb } from "./db/client";
 import { config } from "./lib/config";
 import { checkTotals, sweep } from "./jobs/sweep";
+import { dispatchPending } from "./notifications/dispatch";
+import { channelsFromConfig } from "./notifications/channels";
 
 const { db } = createDb(config.databaseUrl(), 3);
 const boss = new PgBoss({ connectionString: config.databaseOwnerUrl(), schema: "pgboss" });
@@ -14,8 +16,16 @@ await boss.start();
 
 await boss.createQueue("sweep");
 await boss.createQueue("check-totals");
+await boss.createQueue("notifications");
 await boss.schedule("sweep", "*/5 * * * *", {}, { tz: "Europe/Paris" });
 await boss.schedule("check-totals", "15 3 * * *", {}, { tz: "Europe/Paris" });
+await boss.schedule("notifications", "* * * * *", {}, { tz: "Europe/Paris" });
+
+const channels = channelsFromConfig();
+await boss.work("notifications", async () => {
+  const report = await dispatchPending(db, channels);
+  if (report.claimed || report.expired) console.log("[notifications]", JSON.stringify(report));
+});
 
 await boss.work("sweep", async () => {
   const report = await sweep(db);

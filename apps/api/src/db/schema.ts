@@ -354,10 +354,13 @@ export const notification = pgTable(
     emailStatus: text("email_status").notNull().default("none"),
     attempts: integer("attempts").notNull().default(0),
     sentAt: ts("sent_at"),
+    /** Prochaine tentative d'envoi (réservation par le travailleur, puis attente croissante après un échec). */
+    nextAttemptAt: ts("next_attempt_at"),
+    lastError: text("last_error"),
     /** Clé anti-doublon : un même rappel n'est jamais envoyé deux fois. */
     dedupeKey: text("dedupe_key").unique(),
   },
-  (t) => [index("notification_account_idx").on(t.accountId, t.createdAt), index("notification_pending_idx").on(t.pushStatus)],
+  (t) => [index("notification_account_idx").on(t.accountId, t.createdAt), index("notification_pending_idx").on(t.pushStatus), index("notification_outbox_idx").on(t.nextAttemptAt).where(sql`push_status = 'pending' OR email_status = 'pending'`)],
 );
 
 export const notificationPreference = pgTable(

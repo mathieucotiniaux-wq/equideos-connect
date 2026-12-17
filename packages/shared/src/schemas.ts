@@ -82,3 +82,8 @@ export const messagesQuery = z.object({
 });
 export const markReadBody = z.object({ upToSeq: z.number().int().nonnegative() });
 export const reportBody = z.object({ reason: reasonSchema });
+
+/* Réglages des notifications */
+export const notificationPreferencesBody = z.object({
+  items: z.array(z.object({ event: z.string().min(1).max(40), push: z.boolean(), email: z.boolean() })).min(1).max(40),
+});

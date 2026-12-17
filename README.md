@@ -32,6 +32,8 @@ pnpm mobile           # application Expo
 
 La carte utilise MapLibre avec le Plan IGN (Géoplateforme, sans clé). Sur le web, elle marche tout de suite ; sur téléphone, il faut une version de développement de l'app (`npx expo run:ios` ou `run:android`), car Expo Go n'embarque pas MapLibre.
 
+Notifications : le travailleur les envoie chaque minute (push par le service Expo, courriels par SMTP). En local, les courriels arrivent dans Mailpit (http://localhost:8025) ; envoi immédiat : `pnpm --filter @equideos/api cli notifications:send`. Les push sur téléphone demandent l'identifiant de projet EAS (`extra.eas.projectId` dans `apps/mobile/app.json`), donc un compte Expo : à créer au moment de la mise en production.
+
 Valider un compte en attendant le back-office : `pnpm --filter @equideos/api cli account:validate <email>`.
 Signalements de messages : `pnpm --filter @equideos/api cli reports`, puis `cli message:hide <id> <motif>` pour masquer un message (il reste en base, tracé au journal).
 
