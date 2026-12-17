@@ -1,0 +1,94 @@
+import { Stack, router } from "expo-router";
+import { useState } from "react";
+import { Pressable, Switch, Text, View } from "react-native";
+import { Button, Card, ErrorText, Field, P, Screen, Title } from "../../components/ui";
+import { api, ApiError } from "../../lib/api";
+import { colors } from "../../lib/theme";
+
+/** Inscription : le compte est ensuite validé par le service client (CRC). */
+export default function Inscription() {
+  const [form, setForm] = useState({ pseudo: "", email: "", password: "", birthDate: "", postalCode: "" });
+  const [communes, setCommunes] = useState<{ insee: string; name: string }[]>([]);
+  const [communeInsee, setCommuneInsee] = useState<string | null>(null);
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [newsletter, setNewsletter] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
+
+  const onPostalCode = async (v: string) => {
+    set("postalCode")(v);
+    setCommunes([]);
+    setCommuneInsee(null);
+    if (/^\d{5}$/.test(v)) {
+      const res = await api<{ items: { insee: string; name: string }[] }>(`/v1/communes?postal_code=${v}`).catch(() => ({ items: [] }));
+      setCommunes(res.items);
+      setCommuneInsee(res.items[0]?.insee ?? null);
+    }
+  };
+
+  // Saisie JJ/MM/AAAA, envoyée au format AAAA-MM-JJ ; seule la mention « majeur » est conservée.
+  const birthIso = (() => {
+    const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(form.birthDate);
+    return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
+  })();
+
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api("/v1/auth/register", {
+        method: "POST",
+        body: { pseudo: form.pseudo, email: form.email.trim(), password: form.password, birthDate: birthIso, postalCode: form.postalCode, communeInsee: communeInsee ?? undefined, acceptTerms, newsletter },
+      });
+      router.replace("/connexion");
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Inscription impossible.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Screen>
+      <Stack.Screen options={{ title: "Créer mon compte" }} />
+      <Title>Créer mon compte</Title>
+      <Card>
+        <Field label="Pseudo" autoCapitalize="none" value={form.pseudo} onChangeText={set("pseudo")} help="Visible des autres membres." />
+        <Field label="E-mail" keyboardType="email-address" autoCapitalize="none" autoComplete="email" value={form.email} onChangeText={set("email")} />
+        <Field label="Mot de passe" secureTextEntry autoComplete="new-password" value={form.password} onChangeText={set("password")} help="10 caractères minimum." />
+        <Field label="Date de naissance" placeholder="JJ/MM/AAAA" value={form.birthDate} onChangeText={set("birthDate")} help="Réservé aux majeurs. Seule la mention « majeur » est conservée." />
+        <Field label="Code postal" keyboardType="number-pad" maxLength={5} value={form.postalCode} onChangeText={onPostalCode} help="Seule votre commune est montrée, jamais votre adresse." />
+        {communes.length > 1 ? (
+          <View style={{ gap: 4 }}>
+            <P small>Commune</P>
+            {communes.map((c) => (
+              <Pressable key={c.insee} accessibilityRole="radio" accessibilityState={{ checked: c.insee === communeInsee }} onPress={() => setCommuneInsee(c.insee)} style={{ minHeight: 44, justifyContent: "center" }}>
+                <Text style={{ color: colors.ink, fontWeight: c.insee === communeInsee ? "700" : "400" }}>
+                  {c.insee === communeInsee ? "● " : "○ "}
+                  {c.name}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : communes[0] ? (
+          <P small muted>{communes[0].name}</P>
+        ) : null}
+        <Toggle label="J'accepte les conditions d'utilisation et la charte de bonne conduite" value={acceptTerms} onChange={setAcceptTerms} />
+        <Toggle label="Recevoir les actualités d'Équidéos (facultatif)" value={newsletter} onChange={setNewsletter} />
+        {error ? <ErrorText>{error}</ErrorText> : null}
+        <Button label="Créer mon compte" onPress={submit} busy={busy} disabled={!acceptTerms || !birthIso || !communeInsee} />
+      </Card>
+      <P small muted>Votre compte sera validé par le service client d'Équidéos avant d'accéder aux services.</P>
+    </Screen>
+  );
+}
+
+function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 }}>
+      <Switch value={value} onValueChange={onChange} accessibilityLabel={label} trackColor={{ true: colors.orange }} />
+      <Text style={{ flex: 1, color: colors.ink }}>{label}</Text>
+    </View>
+  );
+}

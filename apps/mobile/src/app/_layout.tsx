@@ -1,0 +1,38 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { useState } from "react";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { ApiError } from "../lib/api";
+import { AuthProvider } from "../lib/auth";
+import { colors } from "../lib/theme";
+
+export default function RootLayout() {
+  const [client] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          // Nouvelle tentative sur les erreurs réseau seulement, pas sur un refus métier.
+          queries: { retry: (n, e) => n < 2 && (!(e instanceof ApiError) || e.status === 0 || e.status >= 500), staleTime: 15_000 },
+        },
+      }),
+  );
+  return (
+    <SafeAreaProvider>
+      <QueryClientProvider client={client}>
+        <AuthProvider>
+          <StatusBar style="dark" />
+          <Stack screenOptions={{ headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.ink, contentStyle: { backgroundColor: colors.background }, headerBackTitle: "Retour" }}>
+            <Stack.Screen name="index" options={{ headerShown: false }} />
+            <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="commander/index" options={{ title: "Commander ensemble" }} />
+            <Stack.Screen name="commander/nouvelle" options={{ title: "Nouvelle commande" }} />
+            <Stack.Screen name="commander/[id]/index" options={{ title: "Commande groupée" }} />
+            <Stack.Screen name="commander/[id]/avancement" options={{ title: "Mon avancement" }} />
+          </Stack>
+        </AuthProvider>
+      </QueryClientProvider>
+    </SafeAreaProvider>
+  );
+}

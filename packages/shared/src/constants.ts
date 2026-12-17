@@ -9,5 +9,5 @@ export const REMINDER_AFTER_DAYS = 15; // rappel J+15
 export const FORCED_CLOSE_AFTER_DAYS = 30; // clôture forcée J+30
 export const EXTENSION_REMINDER_HOURS = 48; // rappel de vote 48 h avant la date limite
 export const PARIS_TZ = "Europe/Paris";
-export const CRC_PHONE = "02 96 28 36 98";
+export const CRC_PHONE = "02\u00a096\u00a028\u00a036\u00a098";
 export const EQUIDEOS_URL = "https://www.equideos.fr";
