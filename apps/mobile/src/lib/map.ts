@@ -2,7 +2,8 @@
  * Fond de carte : Plan IGN v2 en tuiles raster de la Géoplateforme (service public, sans clé ni compte).
  * Le même style sert sur le web (maplibre-gl) et sur mobile (MapLibre natif).
  */
-import type { OrderSummary } from "./types";
+import type { OrderSummary, RelaySummary } from "./types";
+import { colors } from "./theme";
 
 export const IGN_ATTRIBUTION = "© IGN – Géoplateforme";
 
@@ -39,7 +40,27 @@ export interface MapGroup {
   commune: string;
   lat: number;
   lon: number;
-  items: (OrderSummary & { service: "group_order" })[];
+  items: MapItem[];
+}
+
+export type MapItem = (OrderSummary & { service: "group_order" }) | RelaySummary;
+
+/** Apparence d'un repère : la couleur du service ; si plusieurs services se partagent la commune, fond blanc et bord bicolore. */
+export function markerLook(g: MapGroup): { background: string; text: string; ring: [string, string] | null } {
+  const services = new Set(g.items.map((i) => i.service));
+  if (services.size > 1) return { background: "#FFFFFF", text: colors.ink, ring: [colors.orange, colors.green] };
+  return services.has("relay") ? { background: colors.green, text: "#FFFFFF", ring: null } : { background: colors.orange, text: colors.ink, ring: null };
+}
+
+/** « Saint-Caradec (22) : 2 commandes groupées, 1 demande de relais » */
+export function markerLabel(g: MapGroup): string {
+  const orders = g.items.filter((i) => i.service === "group_order").length;
+  const relays = g.items.length - orders;
+  const parts = [
+    orders ? `${orders} commande${orders > 1 ? "s" : ""} groupée${orders > 1 ? "s" : ""}` : "",
+    relays ? `${relays} demande${relays > 1 ? "s" : ""} de relais` : "",
+  ].filter(Boolean);
+  return `${g.commune} : ${parts.join(", ")}`;
 }
 
 export interface MapResponse {

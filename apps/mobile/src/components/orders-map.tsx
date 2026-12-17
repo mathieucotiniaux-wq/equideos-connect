@@ -1,7 +1,7 @@
 /** Carte mobile (iOS, Android) : MapLibre natif. Nécessite une version de développement de l'app (pas Expo Go). */
 import { Camera, Map, Marker, type StyleSpecification } from "@maplibre/maplibre-react-native";
 import { Pressable } from "react-native";
-import { IGN_STYLE, type OrdersMapProps } from "../lib/map";
+import { IGN_STYLE, markerLabel, markerLook, type OrdersMapProps } from "../lib/map";
 import { MarkerBadge } from "./map-marker";
 
 export function OrdersMap({ initialBounds, groups, selectedKey, onSelect, onBoundsChange }: OrdersMapProps) {
@@ -19,11 +19,11 @@ export function OrdersMap({ initialBounds, groups, selectedKey, onSelect, onBoun
         <Marker key={g.key} id={g.key} lngLat={[g.lon, g.lat]} anchor="center">
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${g.commune} : ${g.items.length} commande${g.items.length > 1 ? "s" : ""} groupée${g.items.length > 1 ? "s" : ""}`}
+            accessibilityLabel={markerLabel(g)}
             hitSlop={8}
             onPress={() => onSelect(g.key)}
           >
-            <MarkerBadge count={g.items.length} selected={g.key === selectedKey} />
+            <MarkerBadge count={g.items.length} selected={g.key === selectedKey} look={markerLook(g)} />
           </Pressable>
         </Marker>
       ))}

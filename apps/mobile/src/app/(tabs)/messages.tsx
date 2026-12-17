@@ -1,71 +1,216 @@
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { Card, ErrorState, Loading, P, StatusBadge } from "../../components/ui";
 import { api } from "../../lib/api";
 import { colors, fonts, space } from "../../lib/theme";
 import { formatMessageTime } from "../../lib/time";
-import type { ConversationSummary } from "../../lib/types";
+import type {
+  ConversationSummary,
+  RelayConversationSummary,
+} from "../../lib/types";
+import { RELAY_STATUS_LABELS } from "@equideos/shared";
 
-/** Une conversation de groupe par commande groupée ; les non lus d'abord visibles par leur pastille. */
+type Row =
+  | { kind: "group"; at: string; c: ConversationSummary }
+  | { kind: "relay"; at: string; c: RelayConversationSummary };
+
+/** Conversations de groupe (commandes) et conversations privées (relais), les plus récentes d'abord. */
 export default function Messages() {
-  const q = useQuery({
+  const groups = useQuery({
     queryKey: ["conversations"],
     queryFn: () => api<{ items: ConversationSummary[] }>("/v1/conversations"),
     refetchInterval: 30_000,
   });
+  const relays = useQuery({
+    queryKey: ["relay-conversations"],
+    queryFn: () =>
+      api<{ items: RelayConversationSummary[] }>("/v1/relays/conversations"),
+    refetchInterval: 30_000,
+  });
+  const rows: Row[] | undefined =
+    groups.data && relays.data
+      ? [
+          ...groups.data.items.map((c) => ({
+            kind: "group" as const,
+            at: c.lastMessage?.at ?? "",
+            c,
+          })),
+          ...relays.data.items.map((c) => ({
+            kind: "relay" as const,
+            at: c.lastMessage?.at ?? "",
+            c,
+          })),
+        ].sort((a, b) => b.at.localeCompare(a.at))
+      : undefined;
+  const q = {
+    isLoading: groups.isLoading || relays.isLoading,
+    isRefetching: groups.isRefetching || relays.isRefetching,
+    error: groups.error ?? relays.error,
+    data: rows ? { items: rows } : undefined,
+    refetch: async () => {
+      await Promise.all([groups.refetch(), relays.refetch()]);
+    },
+  };
   return (
     <ScrollView
       style={{ backgroundColor: colors.background }}
-      contentContainerStyle={{ padding: space(2), gap: space(2), maxWidth: 720, width: "100%", alignSelf: "center" }}
-      refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => void q.refetch()} />}
+      contentContainerStyle={{
+        padding: space(2),
+        gap: space(2),
+        maxWidth: 720,
+        width: "100%",
+        alignSelf: "center",
+      }}
+      refreshControl={
+        <RefreshControl
+          refreshing={q.isRefetching}
+          onRefresh={() => void q.refetch()}
+        />
+      }
     >
       {q.isLoading ? <Loading /> : null}
-      {q.error ? <ErrorState message={(q.error as Error).message} onRetry={() => void q.refetch()} /> : null}
+      {q.error ? (
+        <ErrorState
+          message={(q.error as Error).message}
+          onRetry={() => void q.refetch()}
+        />
+      ) : null}
       {q.data && q.data.items.length === 0 ? (
         <Card>
           <P>Aucune conversation pour l'instant.</P>
-          <P muted small>Chaque commande groupée que vous rejoignez ou créez a sa conversation, réservée à ses participants.</P>
+          <P muted small>
+            Chaque commande groupée a sa conversation de groupe ; chaque réponse
+            à une demande de relais ouvre une conversation à deux.
+          </P>
         </Card>
       ) : null}
-      {q.data?.items.map((c) => (
-        <Pressable
-          key={c.orderId}
-          accessibilityRole="button"
-          accessibilityLabel={`Conversation ${c.ecCode}, ${c.commune}${c.unread ? `, ${c.unread} non lus` : ""}`}
-          onPress={() => router.push(`/commander/${c.orderId}/conversation`)}
-          style={({ pressed }) => [styles.row, pressed && { opacity: 0.8 }]}
-        >
-          <View style={{ flex: 1, gap: 4 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space(1), flexWrap: "wrap" }}>
-              <Text style={[styles.title, c.unread ? { fontWeight: "800" } : null]}>Commande {c.commune}</Text>
-              <StatusBadge status={c.status} />
-            </View>
-            <Text style={styles.preview} numberOfLines={1}>
-              {c.lastMessage ? (c.lastMessage.preview ?? "Message masqué") : "Pas encore de message"}
-            </Text>
-            <Text style={styles.meta}>
-              {c.ecCode}
-              {c.lastMessage ? ` · ${formatMessageTime(c.lastMessage.at)}` : ""}
-              {c.canWrite ? "" : " · lecture seule"}
-            </Text>
-          </View>
-          {c.unread ? (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>{c.unread > 99 ? "99+" : c.unread}</Text>
-            </View>
-          ) : null}
-        </Pressable>
-      ))}
+      {q.data?.items.map((row) =>
+        row.kind === "relay" ? (
+          <RelayRow key={row.c.responseId} c={row.c} />
+        ) : (
+          <GroupRow key={row.c.orderId} c={row.c} />
+        ),
+      )}
     </ScrollView>
   );
 }
 
+function GroupRow({ c }: { c: ConversationSummary }) {
+  return (
+    <Pressable
+      key={c.orderId}
+      accessibilityRole="button"
+      accessibilityLabel={`Conversation ${c.ecCode}, ${c.commune}${c.unread ? `, ${c.unread} non lus` : ""}`}
+      onPress={() => router.push(`/commander/${c.orderId}/conversation`)}
+      style={({ pressed }) => [styles.row, pressed && { opacity: 0.8 }]}
+    >
+      <View style={{ flex: 1, gap: 4 }}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: space(1),
+            flexWrap: "wrap",
+          }}
+        >
+          <Text style={[styles.title, c.unread ? { fontWeight: "800" } : null]}>
+            Commande {c.commune}
+          </Text>
+          <StatusBadge status={c.status} />
+        </View>
+        <Text style={styles.preview} numberOfLines={1}>
+          {c.lastMessage
+            ? (c.lastMessage.preview ?? "Message masqué")
+            : "Pas encore de message"}
+        </Text>
+        <Text style={styles.meta}>
+          {c.ecCode}
+          {c.lastMessage ? ` · ${formatMessageTime(c.lastMessage.at)}` : ""}
+          {c.canWrite ? "" : " · lecture seule"}
+        </Text>
+      </View>
+      {c.unread ? (
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>
+            {c.unread > 99 ? "99+" : c.unread}
+          </Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+function RelayRow({ c }: { c: RelayConversationSummary }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Conversation avec ${c.otherPseudo}, relais à ${c.commune}${c.unread ? `, ${c.unread} non lus` : ""}`}
+      onPress={() =>
+        router.push(`/relais/${c.relayId}/conversation/${c.responseId}`)
+      }
+      style={({ pressed }) => [
+        styles.row,
+        { borderLeftWidth: 4, borderLeftColor: colors.green },
+        pressed && { opacity: 0.8 },
+      ]}
+    >
+      <View style={{ flex: 1, gap: 4 }}>
+        <Text style={[styles.title, c.unread ? { fontWeight: "800" } : null]}>
+          {c.otherPseudo} · relais {c.commune}
+        </Text>
+        <Text style={styles.preview} numberOfLines={1}>
+          {c.lastMessage
+            ? (c.lastMessage.preview ?? "Message masqué")
+            : "Pas encore de message"}
+        </Text>
+        <Text style={styles.meta}>
+          {RELAY_STATUS_LABELS[c.status]}
+          {c.lastMessage ? ` · ${formatMessageTime(c.lastMessage.at)}` : ""}
+          {c.canWrite ? "" : " · lecture seule"}
+        </Text>
+      </View>
+      {c.unread ? (
+        <View style={[styles.badge, { backgroundColor: colors.green }]}>
+          <Text style={[styles.badgeText, { color: "#FFFFFF" }]}>
+            {c.unread > 99 ? "99+" : c.unread}
+          </Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: space(1.5), backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: space(2), minHeight: 72 },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space(1.5),
+    backgroundColor: colors.card,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: space(2),
+    minHeight: 72,
+  },
   title: { fontSize: fonts.body, fontWeight: "600", color: colors.ink },
   preview: { fontSize: fonts.small, color: colors.ink },
   meta: { fontSize: 12, color: colors.muted },
-  badge: { minWidth: 26, height: 26, borderRadius: 13, backgroundColor: colors.orange, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
+  badge: {
+    minWidth: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: colors.orange,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 6,
+  },
   badgeText: { color: "#1C2127", fontWeight: "700", fontSize: 13 },
 });

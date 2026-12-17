@@ -5,7 +5,7 @@ import { Button, Card, EquideosLink, Loading, P, Screen, SectionLabel, Title } f
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { colors } from "../../lib/theme";
-import type { OrderSummary, TodoItem } from "../../lib/types";
+import type { OrderSummary, RelaySummary, TodoItem } from "../../lib/types";
 
 const TODO_LABELS: Record<TodoItem["kind"], string> = {
   declare_placed: "Passez votre commande puis déclarez-la",
@@ -20,23 +20,43 @@ export default function Accueil() {
   const { state } = useAuth();
   const todo = useQuery({ queryKey: ["todo"], queryFn: () => api<{ items: TodoItem[] }>("/v1/me/todo") });
   const nearby = useQuery({ queryKey: ["group-orders", "nearby"], queryFn: () => api<{ items: OrderSummary[] }>("/v1/group-orders?scope=nearby") });
+  const relaysNearby = useQuery({ queryKey: ["relays", "nearby"], queryFn: () => api<{ items: RelaySummary[] }>("/v1/relays?scope=nearby") });
+  const myRelays = useQuery({ queryKey: ["relays", "mine"], queryFn: () => api<{ items: RelaySummary[] }>("/v1/relays?scope=mine") });
+  // À faire côté relais : confirmer quand on est retenu ; choisir parmi les réponses reçues.
+  const relayTodo = (myRelays.data?.items ?? []).flatMap((r) =>
+    r.me?.response === "selected" && r.status === "selected"
+      ? [{ id: r.id, label: `Confirmez votre relais · ${r.commune}` }]
+      : r.me?.isInitiator && r.status === "responses_received"
+        ? [{ id: r.id, label: `Des réponses à votre demande de relais · ${r.commune}` }]
+        : [],
+  );
   const pseudo = state.status === "signedIn" ? state.me.pseudo : "";
 
   return (
     <Screen>
       <Title>Bonjour {pseudo}</Title>
       {todo.isLoading ? <Loading /> : null}
-      {todo.data?.items.length ? (
+      {todo.data?.items.length || relayTodo.length ? (
         <Card accent={colors.orange}>
           <SectionLabel>À faire</SectionLabel>
-          {todo.data.items.map((t) => (
+          {todo.data?.items.map((t) => (
             <Button key={`${t.kind}-${t.orderId}`} kind="link" label={`${TODO_LABELS[t.kind]} · ${t.ecCode}`} onPress={() => router.push(`/commander/${t.orderId}`)} />
+          ))}
+          {relayTodo.map((t) => (
+            <Button key={`relay-${t.id}`} kind="link" color={colors.green} label={t.label} onPress={() => router.push(`/relais/${t.id}`)} />
           ))}
         </Card>
       ) : null}
 
       <ServiceCard color={colors.orange} title="Commander ensemble" text="Groupez vos commandes Équidéos pour atteindre le franco." count={nearby.data ? `${nearby.data.items.length} près de vous` : ""} action="Voir" onPress={() => router.push("/commander")} />
-      <ServiceCard color={colors.green} title="Trouver un relais" text="Quelqu'un pour passer voir vos chevaux." count="Bientôt disponible" />
+      <ServiceCard
+        color={colors.green}
+        title="Trouver un relais"
+        text="Quelqu'un pour passer voir vos chevaux."
+        count={relaysNearby.data ? `${relaysNearby.data.items.length} demande${relaysNearby.data.items.length > 1 ? "s" : ""} près de vous` : ""}
+        action="Voir"
+        onPress={() => router.push("/relais")}
+      />
       <ServiceCard color={colors.blue} title="Se dépanner" text="Offrez ou demandez un consommable entre voisins." count="Bientôt disponible" />
       <ServiceCard color={colors.teal} title="Adopt my foal" text="Une poulinière prêtée jusqu'au sevrage pour un poulain orphelin." count="Bientôt disponible" />
 
@@ -55,7 +75,7 @@ function ServiceCard({ color, title, text, count, action, onPress }: { color: st
       <P muted>{text}</P>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
         <P small>{count}</P>
-        {action && onPress ? <Button kind="secondary" label={action} onPress={onPress} /> : null}
+        {action && onPress ? <Button kind="secondary" color={color === colors.orange ? undefined : color} label={action} onPress={onPress} /> : null}
       </View>
     </Card>
   );

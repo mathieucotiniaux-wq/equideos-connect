@@ -7,3 +7,17 @@ export function formatMessageTime(iso: string, now: Date = new Date()): string {
   const d = new Date(iso);
   return ymd.format(d) === ymd.format(now) ? time.format(d) : `${day.format(d)} ${time.format(d)}`;
 }
+
+const weekday = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "short", day: "numeric", month: "short" });
+
+/** « mar. 7 janv., 18:00 – 19:00 » */
+export function formatSlot(startIso: string, endIso: string): string {
+  const s = new Date(startIso);
+  return `${weekday.format(s)}, ${time.format(s)} – ${time.format(new Date(endIso))}`;
+}
+
+/** « mar. 7 janv. à 18:00 » */
+export function formatDayTime(iso: string): string {
+  const d = new Date(iso);
+  return `${weekday.format(d)} à ${time.format(d)}`;
+}

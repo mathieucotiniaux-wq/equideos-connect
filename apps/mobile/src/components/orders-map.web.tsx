@@ -3,7 +3,7 @@ import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef } from "react";
 import { View } from "react-native";
-import { IGN_STYLE, type Bbox, type OrdersMapProps } from "../lib/map";
+import { IGN_STYLE, markerLabel, markerLook, type Bbox, type OrdersMapProps } from "../lib/map";
 import { colors } from "../lib/theme";
 
 export function OrdersMap({ initialBounds, groups, selectedKey, onSelect, onBoundsChange }: OrdersMapProps) {
@@ -56,14 +56,18 @@ export function OrdersMap({ initialBounds, groups, selectedKey, onSelect, onBoun
       el.className = "ec-marker";
       el.type = "button";
       el.textContent = String(g.items.length);
-      el.setAttribute("aria-label", `${g.commune} : ${g.items.length} commande${g.items.length > 1 ? "s" : ""} groupée${g.items.length > 1 ? "s" : ""}`);
+      el.setAttribute("aria-label", markerLabel(g));
+      const look = markerLook(g);
       Object.assign(el.style, {
         width: `${size}px`,
         height: `${size}px`,
         borderRadius: "50%",
-        background: colors.orange,
-        color: colors.ink,
-        border: `3px solid ${selected ? colors.ink : "#FFFFFF"}`,
+        background: look.background,
+        color: look.text,
+        border: `${look.ring ? 4 : 3}px solid ${selected ? colors.ink : "#FFFFFF"}`,
+        ...(look.ring && !selected
+          ? { borderTopColor: look.ring[0], borderLeftColor: look.ring[0], borderRightColor: look.ring[1], borderBottomColor: look.ring[1] }
+          : {}),
         boxShadow: "0 1px 4px rgba(0,0,0,.3)",
         font: `800 ${selected ? 16 : 14}px system-ui, sans-serif`,
         cursor: "pointer",

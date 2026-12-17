@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { OrderCard } from "../../components/order-card";
+import { MapItemCard } from "../../components/map-item-card";
 import { OrdersMap } from "../../components/orders-map";
 import { ErrorText, Loading, P } from "../../components/ui";
 import { api } from "../../lib/api";
@@ -11,7 +11,7 @@ import { colors, fonts, space } from "../../lib/theme";
 
 const SERVICES = [
   { label: "Commander ensemble", color: colors.orange, active: true },
-  { label: "Trouver un relais", color: colors.green, active: false },
+  { label: "Trouver un relais", color: colors.green, active: true },
   { label: "Se dépanner", color: colors.blue, active: false },
   { label: "Adopt my foal", color: colors.teal, active: false },
 ];
@@ -62,9 +62,9 @@ export default function Carte() {
       <View style={{ flex: 1 }}>
         {asList ? (
           <ScrollView contentContainerStyle={{ padding: space(2), gap: space(2) }}>
-            {groups.length === 0 ? <P muted>Aucune commande groupée dans cette zone.</P> : null}
+            {groups.length === 0 ? <P muted>Aucune annonce dans cette zone.</P> : null}
             {groups.flatMap((g) => g.items).map((o) => (
-              <OrderCard key={o.id} order={o} />
+              <MapItemCard key={o.id} item={o} />
             ))}
           </ScrollView>
         ) : initialBounds ? (
@@ -96,15 +96,13 @@ export default function Carte() {
               </Pressable>
             </View>
             {group.items.map((o) => (
-              <OrderCard key={o.id} order={o} />
+              <MapItemCard key={o.id} item={o} />
             ))}
           </ScrollView>
         ) : (
           <View style={styles.panelHead}>
             <P small muted style={{ flex: 1 }}>
-              {total === 0
-                ? "Aucune commande groupée dans cette zone."
-                : `${total} commande${total > 1 ? "s" : ""} groupée${total > 1 ? "s" : ""} ici. ${asList ? "" : "Touchez un repère pour les voir."}`}
+              {total === 0 ? "Aucune annonce dans cette zone." : `${total} annonce${total > 1 ? "s" : ""} ici. ${asList ? "" : "Touchez un repère pour les voir."}`}
               {q.data?.truncated ? " Zoomez pour tout afficher." : ""}
             </P>
             <Pressable accessibilityRole="button" onPress={() => setAsList((v) => !v)} hitSlop={12}>

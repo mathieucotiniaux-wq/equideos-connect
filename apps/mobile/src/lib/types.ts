@@ -69,3 +69,88 @@ export interface ConversationSummary {
   unread: number;
   lastMessage: { preview: string | null; system: boolean; at: string } | null;
 }
+
+/* Trouver un relais */
+import type { RelayAction, RelayExperience, RelayResponseStatus, RelayStatus, RelayTask } from "@equideos/shared";
+
+export interface TrustCounters {
+  relaysDone: number;
+  lateCancellations: number;
+}
+
+export interface RelaySummary {
+  id: string;
+  service: "relay";
+  status: RelayStatus;
+  tasks: RelayTask[];
+  horseCount: number;
+  experience: RelayExperience;
+  commune: string;
+  distanceKm: number | null;
+  firstSlotAt: string;
+  endsAt: string;
+  slotCount: number;
+  urgent: boolean;
+  me: { isInitiator: boolean; response: RelayResponseStatus | null } | null;
+}
+
+export interface RelaySlot {
+  id: string;
+  startsAt: string;
+  endsAt: string;
+}
+
+export interface RelayView {
+  id: string;
+  status: RelayStatus;
+  tasks: RelayTask[];
+  description: string;
+  horseCount: number;
+  experience: RelayExperience;
+  constraints: string | null;
+  commune: string;
+  distanceKm: number | null;
+  slots: RelaySlot[];
+  firstSlotAt: string;
+  endsAt: string;
+  urgent: boolean;
+  initiator: { pseudo: string; counters: TrustCounters; isMe: boolean };
+  confirmDeadlineAt: string | null;
+  cancelReason: string | null;
+  doneAt: string | null;
+  contested: boolean;
+  me: {
+    responseId: string;
+    status: RelayResponseStatus;
+    message: string;
+    slotIds: string[] | null;
+    needsReview: boolean;
+    conversation: { unread: number; canWrite: boolean };
+  } | null;
+  responses:
+    | {
+        id: string;
+        pseudo: string;
+        counters: TrustCounters;
+        status: RelayResponseStatus;
+        message: string;
+        slotIds: string[] | null;
+        needsReview: boolean;
+        createdAt: string;
+        conversation: { unread: number; canWrite: boolean };
+      }[]
+    | null;
+  allowedActions: RelayAction[];
+}
+
+export interface RelayConversationSummary {
+  relayId: string;
+  responseId: string;
+  otherPseudo: string;
+  commune: string;
+  status: RelayStatus;
+  isInitiator: boolean;
+  canWrite: boolean;
+  unread: number;
+  lastMessage: { preview: string | null; system: boolean; at: string } | null;
+}

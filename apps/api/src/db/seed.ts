@@ -2,7 +2,9 @@
  * Données de démonstration autour de Loudéac (membres fictifs, aucune donnée réelle).
  * Mot de passe de tous les comptes de démo : « demo-equideos » (développement local uniquement).
  */
-import { addDaysYmd, parisYmd } from "@equideos/shared";
+import { addDaysYmd, parisHm, parisYmd } from "@equideos/shared";
+import * as relays from "../services/relays/commands";
+import { postPrivateMessage } from "../services/relays/conversation";
 import { createDb } from "./client";
 import { seedReference } from "./reference";
 import { config } from "../lib/config";
@@ -68,9 +70,58 @@ await cmd.publish(actor("Marc_P"), c.id);
 // Un brouillon non publié.
 await cmd.createDraft(actor("Hugo.B"), { postalCode: "22600", communeInsee: "22370", deadline: addDaysYmd(today, 20), estimateCents: 15_000 });
 
+// Trouver un relais.
+/** Créneau dans `days` jours, à heure ronde (heure de Paris). */
+const at = (days: number, start: string, end: string) => ({ date: addDaysYmd(today, days), start, end });
+/** Demain soir, pour la demande urgente : au moins 2 h dans le futur quelle que soit l'heure du seed. */
+const soon = (() => {
+  const st = new Date(Date.now() + 26 * 3_600_000);
+  const h = String(Math.min(21, Number(parisHm(st).slice(0, 2)))).padStart(2, "0");
+  return { date: parisYmd(st), start: `${h}:00`, end: `${String(Number(h) + 1).padStart(2, "0")}:30` };
+})();
+// Saint-Caradec : Lou part 4 jours, deux réponses reçues.
+const r1 = await relays.createRelay({ ...actor("Lou_22"), now: ago(300) }, {
+  postalCode: "22600",
+  communeInsee: "22283",
+  tasks: ["feed_water", "health_check"],
+  description: "Deux juments au pré : foin le matin et le soir, vérifier l'eau et l'état général. Elles sont calmes.",
+  horseCount: 2,
+  experience: "comfortable",
+  constraints: "Accès par un chemin de terre, se garer avant la barrière.",
+  slots: [at(3, "08:00", "08:45"), at(3, "18:00", "18:45"), at(4, "08:00", "08:45"), at(4, "18:00", "18:45"), at(5, "08:00", "08:45"), at(5, "18:00", "18:45")],
+  acceptWarning: true,
+});
+const c1 = await relays.respond({ ...actor("Claire_M"), now: ago(200) }, r1.id, { message: "J'habite à 5 minutes et j'ai deux chevaux au pré moi aussi. Disponible matin et soir." });
+await relays.respond({ ...actor("Yann_K"), now: ago(100) }, r1.id, { message: "Je peux faire les soirs, pas les matins (travail)." });
+await postPrivateMessage({ ...actor("Lou_22"), now: ago(60) }, r1.id, c1.responseId, "Merci Claire ! Les juments sont faciles, vous voulez passer les voir avant ?");
+await postPrivateMessage({ ...actor("Claire_M"), now: ago(40) }, r1.id, c1.responseId, "Avec plaisir, samedi matin si ça vous va.");
+// Plémet : demande urgente (demain).
+await relays.createRelay(actor("Marc_P"), {
+  postalCode: "22210",
+  tasks: ["paddock", "rug"],
+  description: "Rentrer mon hongre au box le soir et lui mettre sa couverture, je suis bloqué au travail demain.",
+  horseCount: 1,
+  experience: "any",
+  slots: [soon],
+  acceptWarning: true,
+});
+// Uzel : relais confirmé entre Nina et Elsa.
+const r3 = await relays.createRelay({ ...actor("Nina_R"), now: ago(500) }, {
+  postalCode: "22460",
+  tasks: ["absence_visit"],
+  description: "Passer voir mes trois poneys pendant le week-end, vérifier clôture et abreuvoir.",
+  horseCount: 3,
+  experience: "comfortable",
+  slots: [at(7, "10:00", "12:00"), at(8, "10:00", "12:00")],
+  acceptWarning: true,
+});
+const c3 = await relays.respond({ ...actor("Elsa_V"), now: ago(400) }, r3.id, { message: "Avec plaisir, je suis à Uzel tout le week-end." });
+await relays.selectResponse({ ...actor("Nina_R"), now: ago(300) }, r3.id, c3.responseId);
+await relays.confirm({ ...actor("Elsa_V"), now: ago(250) }, r3.id);
+
 // Deux inscriptions en attente de validation par le CRC.
 for (const [pseudo, postalCode, firstName, lastName] of [["Julie_T", "22600", "Julie", "Tanguy"], ["Thomas_B", "56300", "Thomas", "Briand"]] as const)
   await register(db, { email: `${pseudo.toLowerCase().replace(/[^a-z0-9]/g, "")}@demo.equideos.test`, password: PASSWORD, pseudo, firstName, lastName, postalCode, birthDate: "1990-03-21", acceptTerms: true });
 
-console.log(`Démo prête : ${MEMBERS.length} membres + 1 compte CRC, 4 commandes. Mot de passe : ${PASSWORD}`);
+console.log(`Démo prête : ${MEMBERS.length} membres + 1 compte CRC, 4 commandes, 3 demandes de relais. Mot de passe : ${PASSWORD}`);
 await client.end();

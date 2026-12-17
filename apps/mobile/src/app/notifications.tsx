@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Platform, StyleSheet, Switch, Text, View } from "react-native";
-import { Card, ErrorState, ErrorText, Loading, P, Screen } from "../components/ui";
+import { useState } from "react";
+import { Button, Card, ErrorState, ErrorText, Loading, P, Screen } from "../components/ui";
 import { api, ApiError } from "../lib/api";
 import { colors, fonts, space } from "../lib/theme";
 
@@ -15,14 +16,18 @@ interface Pref {
 /** Réglages par événement : notification sur le téléphone et/ou courriel. Enregistré à chaque changement. */
 export default function Notifications() {
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["notification-preferences"], queryFn: () => api<{ items: Pref[] }>("/v1/me/notification-preferences") });
+  const [service, setService] = useState<"group_order" | "relay">("group_order");
+  const key = ["notification-preferences", service];
+  const url = `/v1/me/notification-preferences?service=${service}`;
+  const tint = service === "relay" ? colors.green : colors.orange;
+  const q = useQuery({ queryKey: key, queryFn: () => api<{ items: Pref[] }>(url) });
   const save = useMutation({
-    mutationFn: (item: Pref) => api<{ items: Pref[] }>("/v1/me/notification-preferences", { method: "PUT", body: { items: [{ event: item.event, push: item.push, email: item.email }] } }),
+    mutationFn: (item: Pref) => api<{ items: Pref[] }>(url, { method: "PUT", body: { items: [{ event: item.event, push: item.push, email: item.email }] } }),
     onMutate: async (item) => {
-      qc.setQueryData<{ items: Pref[] }>(["notification-preferences"], (old) => old && { items: old.items.map((p) => (p.event === item.event ? item : p)) });
+      qc.setQueryData<{ items: Pref[] }>(key, (old) => old && { items: old.items.map((p) => (p.event === item.event ? item : p)) });
     },
-    onSuccess: (data) => qc.setQueryData(["notification-preferences"], data),
-    onError: () => void qc.invalidateQueries({ queryKey: ["notification-preferences"] }),
+    onSuccess: (data) => qc.setQueryData(key, data),
+    onError: () => void qc.invalidateQueries({ queryKey: key }),
   });
 
   if (q.isLoading) return <Loading />;
@@ -52,7 +57,7 @@ export default function Notifications() {
                 value={p.push}
                 disabled={p.locked}
                 onValueChange={(v) => save.mutate({ ...p, push: v })}
-                trackColor={{ true: colors.orange, false: colors.border }}
+                trackColor={{ true: tint, false: colors.border }}
                 thumbColor="#FFFFFF"
                 {...{ activeThumbColor: "#FFFFFF" }}
               />
@@ -63,7 +68,7 @@ export default function Notifications() {
                 value={p.email}
                 disabled={p.locked}
                 onValueChange={(v) => save.mutate({ ...p, email: v })}
-                trackColor={{ true: colors.orange, false: colors.border }}
+                trackColor={{ true: tint, false: colors.border }}
                 thumbColor="#FFFFFF"
                 {...{ activeThumbColor: "#FFFFFF" }}
               />

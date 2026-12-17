@@ -5,7 +5,18 @@
 import type { ReactNode } from "react";
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { EQUIDEOS_URL, formatEuros, GROUP_ORDER_STATUS_LABELS, PARTICIPATION_STATUS_LABELS, type GroupOrderStatus, type ParticipationStatus } from "@equideos/shared";
+import {
+  EQUIDEOS_URL,
+  formatEuros,
+  GROUP_ORDER_STATUS_LABELS,
+  PARTICIPATION_STATUS_LABELS,
+  RELAY_RESPONSE_STATUS_LABELS,
+  RELAY_STATUS_LABELS,
+  type GroupOrderStatus,
+  type ParticipationStatus,
+  type RelayResponseStatus,
+  type RelayStatus,
+} from "@equideos/shared";
 import { colors, fonts, space } from "../lib/theme";
 
 export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
@@ -38,16 +49,29 @@ export function SectionLabel({ children }: { children: ReactNode }) {
 }
 
 type ButtonKind = "primary" | "secondary" | "danger" | "link";
-export function Button({ label, onPress, kind = "primary", disabled, busy }: { label: string; onPress: () => void; kind?: ButtonKind; disabled?: boolean; busy?: boolean }) {
+/** `color` : couleur du service (vert pour Trouver un relais) ; sans elle, l'orange de la marque. */
+export function Button({ label, onPress, kind = "primary", disabled, busy, color }: { label: string; onPress: () => void; kind?: ButtonKind; disabled?: boolean; busy?: boolean; color?: string }) {
   const off = disabled || busy;
+  const tint =
+    color && kind === "primary"
+      ? { box: { backgroundColor: color }, text: { color: "#FFFFFF" } }
+      : color && kind === "secondary"
+        ? { box: { borderColor: color }, text: { color } }
+        : color && kind === "link"
+          ? { box: null, text: { color } }
+          : { box: null, text: null };
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: off, busy }}
       onPress={off ? undefined : onPress}
-      style={({ pressed }) => [styles.button, styles[`button_${kind}`], off && { opacity: 0.5 }, pressed && { opacity: 0.8 }]}
+      style={({ pressed }) => [styles.button, styles[`button_${kind}`], tint.box, off && { opacity: 0.5 }, pressed && { opacity: 0.8 }]}
     >
-      {busy ? <ActivityIndicator color={kind === "primary" ? "#fff" : colors.orangeText} /> : <Text style={[styles.buttonText, styles[`buttonText_${kind}`]]}>{label}</Text>}
+      {busy ? (
+        <ActivityIndicator color={kind === "primary" ? "#fff" : (color ?? colors.orangeText)} />
+      ) : (
+        <Text style={[styles.buttonText, styles[`buttonText_${kind}`], tint.text]}>{label}</Text>
+      )}
     </Pressable>
   );
 }
@@ -115,6 +139,28 @@ export function StatusBadge({ status }: { status: GroupOrderStatus }) {
       <Text style={[styles.badgeText, { color: green ? colors.green : colors.orangeText }]}>{GROUP_ORDER_STATUS_LABELS[status]}</Text>
     </View>
   );
+}
+
+/** Statut d'une demande de relais : vert tant qu'elle avance, gris une fois close sans relais. */
+export function RelayStatusBadge({ status }: { status: RelayStatus }) {
+  const grey = status === "expired" || status === "cancelled" || status === "closed_undeclared";
+  return (
+    <View style={[styles.badge, { backgroundColor: grey ? "#EEF0F2" : colors.greenSoft }]}>
+      <Text style={[styles.badgeText, { color: grey ? colors.muted : colors.green }]}>{RELAY_STATUS_LABELS[status]}</Text>
+    </View>
+  );
+}
+
+export function UrgentBadge() {
+  return (
+    <View style={[styles.badge, { backgroundColor: "#FDECEA" }]}>
+      <Text style={[styles.badgeText, { color: colors.danger }]}>Urgent</Text>
+    </View>
+  );
+}
+
+export function ResponseBadge({ status }: { status: RelayResponseStatus }) {
+  return <Text style={styles.partBadge}>{RELAY_RESPONSE_STATUS_LABELS[status]}</Text>;
 }
 
 export function ParticipationBadge({ status }: { status: ParticipationStatus }) {
