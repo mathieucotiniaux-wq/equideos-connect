@@ -36,7 +36,7 @@ export interface Member {
 /** Postaux de démo : 22600 Loudéac/Saint-Caradec/Trévé, 22460 Uzel, 22210 Plémet, 38000 Grenoble (zone 3), 20000 Ajaccio (zone 4). */
 export async function makeMember(db: Db, pseudo: string, postalCode = "22600", opts: { validate?: boolean; communeInsee?: string; crc?: boolean } = {}): Promise<Member> {
   const email = `${pseudo.toLowerCase().replace(/[^a-z0-9]/g, "")}@test.local`;
-  await register(db, { email, password: "mot-de-passe-test", pseudo, postalCode, communeInsee: opts.communeInsee, birthDate: "1990-02-03", acceptTerms: true });
+  await register(db, { email, password: "mot-de-passe-test", pseudo, firstName: "Prénom", lastName: "Nom", postalCode, communeInsee: opts.communeInsee, birthDate: "1990-02-03", acceptTerms: true });
   const id = opts.validate === false ? (await db.execute<{ id: string }>(sql`SELECT id FROM account WHERE email = ${email}`))[0]!.id : await setAccountStatus(db, email, "validated", null);
   if (opts.crc) await db.execute(sql`UPDATE account SET roles = '{member,crc}' WHERE id = ${id}`);
   return { id, email, pseudo, actor: { accountId: id, roles: opts.crc ? ["member", "crc"] : ["member"] } };

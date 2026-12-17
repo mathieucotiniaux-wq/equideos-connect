@@ -7,7 +7,7 @@ import { ACCOUNT_STATUS_LABELS, DECISION_LABELS, date, dateTime } from "../forma
 import { statusTone, type AccountRow } from "./Accounts";
 
 interface AccountDetail extends AccountRow {
-  identity: { lastName: string | null; firstName: string | null; phone: string | null; customerVerified: boolean } | null;
+  identity: { lastName: string | null; firstName: string | null; phone: string | null; customerNumber: string | null; customerVerified: boolean } | null;
   counts: { orders: number; openReportsAgainst: number; blockedBy: number };
   history: HistoryEntry[];
   allowedDecisions: AccountStatus[];
@@ -24,6 +24,10 @@ export function AccountDetailPage() {
       void qc.invalidateQueries({ queryKey: ["accounts"] });
       void qc.invalidateQueries({ queryKey: ["dashboard"] });
     },
+  });
+  const customer = useMutation({
+    mutationFn: (v: { verified: boolean; reason?: string }) => api<AccountDetail>(`/v1/admin/accounts/${id}/customer`, { method: "POST", body: v }),
+    onSuccess: (data) => qc.setQueryData(["account", id], data),
   });
   const a = q.data;
   return (
@@ -53,14 +57,44 @@ export function AccountDetailPage() {
                 <dd>{date(a.validatedAt)}</dd>
                 <dt>Dernière activité</dt>
                 <dd>{dateTime(a.lastActiveAt)}</dd>
-                <dt>Identité privée</dt>
+                <dt>Nom</dt>
                 <dd>
                   {a.identity && (a.identity.firstName || a.identity.lastName)
                     ? `${a.identity.firstName ?? ""} ${a.identity.lastName ?? ""}`.trim()
-                    : "Non renseignée"}
-                  {a.identity?.customerVerified ? <Badge tone="green">Client Équidéos vérifié</Badge> : null}
+                    : "Non renseigné"}
+                </dd>
+                <dt>Téléphone</dt>
+                <dd>{a.identity?.phone ? formatPhone(a.identity.phone) : "Non renseigné"}</dd>
+                <dt>N° client Équidéos</dt>
+                <dd>
+                  {a.identity?.customerNumber ?? "Non renseigné"}{" "}
+                  {a.identity?.customerVerified ? <Badge tone="green">Vérifié</Badge> : a.identity?.customerNumber ? <Badge tone="orange">À vérifier</Badge> : null}
                 </dd>
               </dl>
+              <ErrorBox error={customer.error} />
+              {a.identity?.customerNumber ? (
+                <div className="actions">
+                  {a.identity.customerVerified ? (
+                    <ReasonAction
+                      key="unverify"
+                      label="Retirer la vérification"
+                      placeholder="Ex. numéro introuvable dans le fichier client"
+                      busy={customer.isPending}
+                      onSubmit={(reason) => customer.mutate({ verified: false, reason })}
+                    />
+                  ) : (
+                    <ReasonAction
+                      key="verify"
+                      label="Confirmer le n° client"
+                      placeholder="Ex. vérifié dans le fichier client"
+                      optional
+                      busy={customer.isPending}
+                      onSubmit={(reason) => customer.mutate({ verified: true, ...(reason ? { reason } : {}) })}
+                    />
+                  )}
+                </div>
+              ) : null}
+              <p className="muted">Ces informations ne sont jamais montrées aux autres membres. Le badge « Client Équidéos » n'ouvre aucun droit.</p>
             </section>
             <section className="card">
               <h2>Activité</h2>
@@ -110,4 +144,9 @@ export function AccountDetailPage() {
       ) : null}
     </>
   );
+}
+
+/** 0612345678 → 06 12 34 56 78 */
+function formatPhone(p: string): string {
+  return /^0\d{9}$/.test(p) ? p.replace(/(\d{2})(?=\d)/g, "$1 ") : p;
 }

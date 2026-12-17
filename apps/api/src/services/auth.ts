@@ -1,8 +1,9 @@
 import argon2 from "argon2";
 import { createHash, randomBytes } from "node:crypto";
+import { encrypt } from "../lib/crypto";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { parisYmd, type AccountRole, type AccountStatus, type RegisterBody } from "@equideos/shared";
-import { account, consent, profile, session } from "../db/schema";
+import { account, consent, privateIdentity, profile, session } from "../db/schema";
 import type { Db } from "../db/client";
 import { config } from "../lib/config";
 import { AppError } from "../lib/errors";
@@ -35,6 +36,13 @@ export async function register(db: Db, body: RegisterBody, now: Date = new Date(
       .returning({ id: account.id });
     const id = a!.id;
     await tx.insert(profile).values({ accountId: id, pseudo: body.pseudo, postalCode: body.postalCode, communeInsee: commune.insee, lat: commune.lat, lon: commune.lon });
+    await tx.insert(privateIdentity).values({
+      accountId: id,
+      firstName: body.firstName,
+      lastName: body.lastName,
+      phone: body.phone ?? null,
+      customerNumberEnc: body.customerNumber ? encrypt(body.customerNumber) : null,
+    });
     await tx.insert(consent).values(
       (Object.entries(DOCUMENT_VERSIONS) as [string, string][]).map(([document, version]) => ({ accountId: id, document, version, acceptedAt: now })),
     );

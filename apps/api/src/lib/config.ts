@@ -20,4 +20,6 @@ export const config = {
   /** Envoi push par le service Expo ; « false » pour le couper. Le jeton d'accès Expo est facultatif. */
   pushEnabled: process.env.PUSH_ENABLED !== "false",
   expoAccessToken: process.env.EXPO_ACCESS_TOKEN || undefined,
+  /** Clé de chiffrement des données privées (32 octets en base64). */
+  dataEncryptionKey: process.env.DATA_ENCRYPTION_KEY || undefined,
 };

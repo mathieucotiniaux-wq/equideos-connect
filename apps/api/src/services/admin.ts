@@ -5,7 +5,8 @@
  */
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { GROUP_ORDER_STATUSES, type AccountStatus, type GroupOrderStatus, type ParticipationStatus } from "@equideos/shared";
-import { account, messageReport, session } from "../db/schema";
+import { account, messageReport, privateIdentity, session } from "../db/schema";
+import { decrypt } from "../lib/crypto";
 import type { Db, Tx } from "../db/client";
 import { AppError } from "../lib/errors";
 import { isCrc, type Actor } from "./actor";
@@ -110,9 +111,13 @@ function parseArray(v: unknown): string[] {
 export async function getAccount(db: Db, id: string) {
   const [row] = await listAccounts(db, { id });
   if (!row) throw new AppError(404, "NOT_FOUND", "Compte introuvable.");
-  const [identity] = await db.execute<{ last_name: string | null; first_name: string | null; phone: string | null; customer_verified_at: Date | null }>(
-    sql`SELECT last_name, first_name, phone, customer_verified_at FROM private_identity WHERE account_id = ${id}`,
-  );
+  const [identity] = await db.execute<{
+    last_name: string | null;
+    first_name: string | null;
+    phone: string | null;
+    customer_number_enc: string | null;
+    customer_verified_at: Date | null;
+  }>(sql`SELECT last_name, first_name, phone, customer_number_enc, customer_verified_at FROM private_identity WHERE account_id = ${id}`);
   const [counts] = await db.execute<{ orders: number; open_reports_against: number; blocked_by: number }>(sql`
     SELECT
       (SELECT count(DISTINCT interaction_id)::int FROM participation WHERE account_id = ${id}) AS orders,
@@ -122,7 +127,13 @@ export async function getAccount(db: Db, id: string) {
   return {
     ...row,
     identity: identity
-      ? { lastName: identity.last_name, firstName: identity.first_name, phone: identity.phone, customerVerified: identity.customer_verified_at !== null }
+      ? {
+          lastName: identity.last_name,
+          firstName: identity.first_name,
+          phone: identity.phone,
+          customerNumber: identity.customer_number_enc ? decrypt(identity.customer_number_enc) : null,
+          customerVerified: identity.customer_verified_at !== null,
+        }
       : null,
     counts: { orders: counts!.orders, openReportsAgainst: counts!.open_reports_against, blockedBy: counts!.blocked_by },
     history: await auditFor(db, "account", id),
@@ -168,6 +179,27 @@ export async function decideAccount(c: AdminCtx, id: string, status: AccountStat
     await log(c, tx, "account", id, "set_status", { status: a.status }, { status }, reason?.trim() || null);
     const event = ACCOUNT_EVENT[status];
     if (event) await notify(tx, [id], event, { payload: { reason: status === "validated" ? null : reason?.trim(), reactivated: a.status !== "pending" } });
+  });
+}
+
+/**
+ * Le CRC confirme (ou retire) le numéro client Équidéos déclaré à l'inscription.
+ * Le badge « Client Équidéos » n'ouvre aucun droit ; il n'est jamais montré aux autres membres.
+ */
+export async function setCustomerVerified(c: AdminCtx, id: string, verified: boolean, reason: string | undefined): Promise<void> {
+  assertCrc(c.actor);
+  const now = c.now ?? new Date();
+  await c.db.transaction(async (tx) => {
+    const [row] = await tx.select().from(privateIdentity).where(eq(privateIdentity.accountId, id)).for("update");
+    if (!row) throw new AppError(404, "NOT_FOUND", "Compte introuvable.");
+    if (verified && !row.customerNumberEnc)
+      throw new AppError(409, "NO_CUSTOMER_NUMBER", "Ce membre n'a pas indiqué de numéro client.");
+    if (!verified && (!reason || reason.trim().length < 5))
+      throw new AppError(422, "REASON_REQUIRED", "Indiquez un motif (5 caractères au moins).");
+    const before = row.customerVerifiedAt !== null;
+    if (before === verified) return;
+    await tx.update(privateIdentity).set({ customerVerifiedAt: verified ? now : null }).where(eq(privateIdentity.accountId, id));
+    await log(c, tx, "account", id, verified ? "customer_verified" : "customer_unverified", { customerVerified: before }, { customerVerified: verified }, reason?.trim() || null);
   });
 }
 

@@ -14,15 +14,15 @@ import { eq } from "drizzle-orm";
 
 const PASSWORD = "demo-equideos";
 const MEMBERS = [
-  { pseudo: "Lou_22", postalCode: "22600", communeInsee: "22283" },
-  { pseudo: "Claire_M", postalCode: "22600", communeInsee: "22093" },
-  { pseudo: "Hugo.B", postalCode: "22600", communeInsee: "22370" },
-  { pseudo: "Elsa_V", postalCode: "22460" },
-  { pseudo: "Marc_P", postalCode: "22210" },
-  { pseudo: "Nina_R", postalCode: "22460" },
-  { pseudo: "Paul_G", postalCode: "22530" },
-  { pseudo: "Sarah_L", postalCode: "56300" },
-  { pseudo: "Yann_K", postalCode: "22600", communeInsee: "22093" },
+  { pseudo: "Lou_22", postalCode: "22600", communeInsee: "22283", firstName: "Louise", lastName: "Le Gall", phone: "0612345678", customerNumber: "C123456" },
+  { pseudo: "Claire_M", postalCode: "22600", communeInsee: "22093", firstName: "Claire", lastName: "Morvan" },
+  { pseudo: "Hugo.B", postalCode: "22600", communeInsee: "22370", firstName: "Hugo", lastName: "Bertho" },
+  { pseudo: "Elsa_V", postalCode: "22460", firstName: "Elsa", lastName: "Vallée" },
+  { pseudo: "Marc_P", postalCode: "22210", firstName: "Marc", lastName: "Péron", phone: "0698765432" },
+  { pseudo: "Nina_R", postalCode: "22460", firstName: "Nina", lastName: "Robin" },
+  { pseudo: "Paul_G", postalCode: "22530", firstName: "Paul", lastName: "Guégan" },
+  { pseudo: "Sarah_L", postalCode: "56300", firstName: "Sarah", lastName: "Le Floch" },
+  { pseudo: "Yann_K", postalCode: "22600", communeInsee: "22093", firstName: "Yann", lastName: "Kerjean" },
 ];
 
 const { db, client } = createDb(config.databaseOwnerUrl(), 2);
@@ -31,10 +31,10 @@ await seedReference(db);
 const ids: Record<string, string> = {};
 for (const m of MEMBERS) {
   const email = `${m.pseudo.toLowerCase().replace(/[^a-z0-9]/g, "")}@demo.equideos.test`;
-  await register(db, { email, password: PASSWORD, pseudo: m.pseudo, postalCode: m.postalCode, communeInsee: m.communeInsee, birthDate: "1985-05-14", acceptTerms: true });
+  await register(db, { email, password: PASSWORD, pseudo: m.pseudo, firstName: m.firstName, lastName: m.lastName, phone: m.phone, customerNumber: m.customerNumber, postalCode: m.postalCode, communeInsee: m.communeInsee, birthDate: "1985-05-14", acceptTerms: true });
   ids[m.pseudo] = await setAccountStatus(db, email, "validated", null, "données de démonstration");
 }
-await register(db, { email: "crc@demo.equideos.test", password: PASSWORD, pseudo: "CRC_Equideos", postalCode: "22600", birthDate: "1980-01-01", acceptTerms: true });
+await register(db, { email: "crc@demo.equideos.test", password: PASSWORD, pseudo: "CRC_Equideos", firstName: "Service", lastName: "Client", postalCode: "22600", birthDate: "1980-01-01", acceptTerms: true });
 const crcId = await setAccountStatus(db, "crc@demo.equideos.test", "validated", null, "compte CRC de démonstration");
 await db.update(account).set({ roles: ["member", "crc"] }).where(eq(account.id, crcId));
 
@@ -69,8 +69,8 @@ await cmd.publish(actor("Marc_P"), c.id);
 await cmd.createDraft(actor("Hugo.B"), { postalCode: "22600", communeInsee: "22370", deadline: addDaysYmd(today, 20), estimateCents: 15_000 });
 
 // Deux inscriptions en attente de validation par le CRC.
-for (const [pseudo, postalCode] of [["Julie_T", "22600"], ["Thomas_B", "56300"]] as const)
-  await register(db, { email: `${pseudo.toLowerCase().replace(/[^a-z0-9]/g, "")}@demo.equideos.test`, password: PASSWORD, pseudo, postalCode, birthDate: "1990-03-21", acceptTerms: true });
+for (const [pseudo, postalCode, firstName, lastName] of [["Julie_T", "22600", "Julie", "Tanguy"], ["Thomas_B", "56300", "Thomas", "Briand"]] as const)
+  await register(db, { email: `${pseudo.toLowerCase().replace(/[^a-z0-9]/g, "")}@demo.equideos.test`, password: PASSWORD, pseudo, firstName, lastName, postalCode, birthDate: "1990-03-21", acceptTerms: true });
 
 console.log(`Démo prête : ${MEMBERS.length} membres + 1 compte CRC, 4 commandes. Mot de passe : ${PASSWORD}`);
 await client.end();

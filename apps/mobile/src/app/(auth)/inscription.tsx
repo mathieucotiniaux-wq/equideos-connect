@@ -7,7 +7,7 @@ import { colors } from "../../lib/theme";
 
 /** Inscription : le compte est ensuite validé par le service client (CRC). */
 export default function Inscription() {
-  const [form, setForm] = useState({ pseudo: "", email: "", password: "", birthDate: "", postalCode: "" });
+  const [form, setForm] = useState({ firstName: "", lastName: "", phone: "", customerNumber: "", pseudo: "", email: "", password: "", birthDate: "", postalCode: "" });
   const [communes, setCommunes] = useState<{ insee: string; name: string }[]>([]);
   const [communeInsee, setCommuneInsee] = useState<string | null>(null);
   const [acceptTerms, setAcceptTerms] = useState(false);
@@ -39,7 +39,12 @@ export default function Inscription() {
     try {
       await api("/v1/auth/register", {
         method: "POST",
-        body: { pseudo: form.pseudo, email: form.email.trim(), password: form.password, birthDate: birthIso, postalCode: form.postalCode, communeInsee: communeInsee ?? undefined, acceptTerms, newsletter },
+        body: {
+          firstName: form.firstName,
+          lastName: form.lastName,
+          phone: form.phone.trim() || undefined,
+          customerNumber: form.customerNumber.trim() || undefined,
+          pseudo: form.pseudo, email: form.email.trim(), password: form.password, birthDate: birthIso, postalCode: form.postalCode, communeInsee: communeInsee ?? undefined, acceptTerms, newsletter },
       });
       router.replace("/connexion");
     } catch (e) {
@@ -54,6 +59,8 @@ export default function Inscription() {
       <Stack.Screen options={{ title: "Créer mon compte" }} />
       <Title>Créer mon compte</Title>
       <Card>
+        <Field label="Prénom" autoComplete="given-name" value={form.firstName} onChangeText={set("firstName")} />
+        <Field label="Nom" autoComplete="family-name" value={form.lastName} onChangeText={set("lastName")} help="Visibles uniquement du service client d'Équidéos, jamais des autres membres." />
         <Field label="Pseudo" autoCapitalize="none" value={form.pseudo} onChangeText={set("pseudo")} help="Visible des autres membres." />
         <Field label="E-mail" keyboardType="email-address" autoCapitalize="none" autoComplete="email" value={form.email} onChangeText={set("email")} />
         <Field label="Mot de passe" secureTextEntry autoComplete="new-password" value={form.password} onChangeText={set("password")} help="10 caractères minimum." />
@@ -74,10 +81,12 @@ export default function Inscription() {
         ) : communes[0] ? (
           <P small muted>{communes[0].name}</P>
         ) : null}
+        <Field label="Téléphone (facultatif)" keyboardType="phone-pad" autoComplete="tel" value={form.phone} onChangeText={set("phone")} help="Seul le service client peut vous appeler, par exemple pour valider votre compte." />
+        <Field label="N° client Équidéos (facultatif)" autoCapitalize="characters" value={form.customerNumber} onChangeText={set("customerNumber")} help="Inutile pour profiter des services : il aide seulement le service client à vous reconnaître." />
         <Toggle label="J'accepte les conditions d'utilisation et la charte de bonne conduite" value={acceptTerms} onChange={setAcceptTerms} />
         <Toggle label="Recevoir les actualités d'Équidéos (facultatif)" value={newsletter} onChange={setNewsletter} />
         {error ? <ErrorText>{error}</ErrorText> : null}
-        <Button label="Créer mon compte" onPress={submit} busy={busy} disabled={!acceptTerms || !birthIso || !communeInsee} />
+        <Button label="Créer mon compte" onPress={submit} busy={busy} disabled={!acceptTerms || !birthIso || !communeInsee || !form.firstName.trim() || !form.lastName.trim()} />
       </Card>
       <P small muted>Votre compte sera validé par le service client d'Équidéos avant d'accéder aux services.</P>
     </Screen>

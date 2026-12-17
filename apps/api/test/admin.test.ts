@@ -126,3 +126,56 @@ describe("commandes groupées", () => {
     expect((await db.execute(sql`SELECT count(*)::int AS n FROM audit_log WHERE entity_id = ${id} AND actor_role = 'crc'`))[0]).toEqual({ n: 1 });
   });
 });
+
+describe("identité privée", () => {
+  it("l'inscription garde nom, prénom, téléphone normalisé et n° client chiffré ; seul le CRC les lit", async () => {
+    const { crcApi, louApi } = await setup();
+    const payload = {
+      email: "anne@test.local", password: "mot-de-passe-long", pseudo: "Anne_K", firstName: " Anne ", lastName: "Kerhervé",
+      phone: "+33 6 12 34 56 78", customerNumber: "c-123456", postalCode: "22600", birthDate: "1990-01-01", acceptTerms: true,
+    };
+    expect((await as(null).post("/v1/auth/register", payload)).statusCode).toBe(202);
+    const [row] = await db.execute<{ id: string; first_name: string; phone: string; customer_number_enc: string }>(
+      sql`SELECT a.id, p.first_name, p.phone, p.customer_number_enc FROM account a JOIN private_identity p ON p.account_id = a.id WHERE a.email = 'anne@test.local'`,
+    );
+    expect(row!.first_name).toBe("Anne");
+    expect(row!.phone).toBe("0612345678");
+    expect(row!.customer_number_enc).not.toContain("123456");
+
+    const detail = (await crcApi.get(`/v1/admin/accounts/${row!.id}`)).json();
+    expect(detail.identity).toMatchObject({ firstName: "Anne", lastName: "Kerhervé", phone: "0612345678", customerNumber: "C-123456", customerVerified: false });
+
+    // Rien de tout cela ne sort vers un membre (profil public, liste, carte).
+    const leaks = [await louApi.get("/v1/me"), await louApi.get("/v1/group-orders"), await louApi.get("/v1/me/activity")];
+    for (const r of leaks) {
+      expect(r.statusCode).toBe(200);
+      expect(r.body).not.toMatch(/Kerhervé|0612345678|C-123456/);
+    }
+  });
+
+  it("refuse une inscription sans nom ni prénom, ou avec un téléphone invalide", async () => {
+    const base = { email: "x@test.local", password: "mot-de-passe-long", pseudo: "X_1", postalCode: "22600", birthDate: "1990-01-01", acceptTerms: true };
+    expect((await as(null).post("/v1/auth/register", base)).statusCode).toBe(400);
+    expect((await as(null).post("/v1/auth/register", { ...base, firstName: "A", lastName: "B", phone: "12" })).statusCode).toBe(400);
+  });
+
+  it("le CRC confirme le n° client (journal), et ne peut retirer la vérification qu'avec un motif", async () => {
+    const { crc, crcApi } = await setup();
+    await as(null).post("/v1/auth/register", {
+      email: "bob@test.local", password: "mot-de-passe-long", pseudo: "Bob_V", firstName: "Bob", lastName: "Vallée",
+      customerNumber: "C987654", postalCode: "22600", birthDate: "1990-01-01", acceptTerms: true,
+    });
+    const id = (await db.execute<{ id: string }>(sql`SELECT id FROM account WHERE email = 'bob@test.local'`))[0]!.id;
+    const ok = await crcApi.post(`/v1/admin/accounts/${id}/customer`, { verified: true });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json().identity.customerVerified).toBe(true);
+    expect((await crcApi.post(`/v1/admin/accounts/${id}/customer`, { verified: false })).statusCode).toBe(422);
+    const logs = await db.select().from(auditLog).where(and(eq(auditLog.entityId, id), eq(auditLog.action, "customer_verified")));
+    expect(logs[0]!.actorId).toBe(crc.id);
+  });
+
+  it("refuse la vérification si aucun n° client n'a été donné", async () => {
+    const { lou, crcApi } = await setup();
+    expect((await crcApi.post(`/v1/admin/accounts/${lou.id}/customer`, { verified: true })).statusCode).toBe(409);
+  });
+});

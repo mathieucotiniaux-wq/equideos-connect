@@ -13,6 +13,23 @@ export const estimateCentsSchema = z
 export const communeInseeSchema = z.string().regex(/^[0-9][0-9AB][0-9]{3}$/, "Code commune invalide");
 export const reasonSchema = z.string().trim().min(5, "Motif trop court").max(500);
 
+export const personNameSchema = z
+  .string()
+  .trim()
+  .min(1, "Obligatoire")
+  .max(60)
+  .regex(/^[\p{L}][\p{L}' .-]*$/u, "Lettres, espace, apostrophe ou tiret");
+/** Téléphone français, saisi librement (« 06 12 34 56 78 », « +33 6… ») et rangé en 0XXXXXXXXX. */
+export const phoneSchema = z
+  .string()
+  .transform((s) => s.replace(/[\s.-]/g, "").replace(/^\+33/, "0").replace(/^0033/, "0"))
+  .pipe(z.string().regex(/^0[1-9]\d{8}$/, "Numéro de téléphone français à 10 chiffres"));
+export const customerNumberSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z0-9-]{3,20}$/, "Numéro client : lettres et chiffres, 3 à 20 caractères");
+
 export const registerBody = z.object({
   email: z.string().trim().toLowerCase().email().max(254),
   password: z.string().min(10, "10 caractères minimum").max(200),
@@ -25,6 +42,11 @@ export const registerBody = z.object({
   postalCode: postalCodeSchema,
   communeInsee: communeInseeSchema.optional(),
   birthDate: ymdSchema,
+  /** Identité privée : visible du service client seulement, jamais des autres membres. */
+  firstName: personNameSchema,
+  lastName: personNameSchema,
+  phone: phoneSchema.optional(),
+  customerNumber: customerNumberSchema.optional(),
   acceptTerms: z.literal(true),
   newsletter: z.boolean().optional(),
 });

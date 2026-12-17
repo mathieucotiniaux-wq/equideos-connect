@@ -50,7 +50,7 @@ async function scenario() {
 
 describe("authentification", () => {
   it("répond pareil à l'inscription que l'e-mail existe ou non", async () => {
-    const body = { email: "nouveau@test.local", password: "mot-de-passe-long", pseudo: "Nouveau", postalCode: "22600", birthDate: "1990-01-01", acceptTerms: true };
+    const body = { email: "nouveau@test.local", password: "mot-de-passe-long", pseudo: "Nouveau", firstName: "Anne", lastName: "Nouvel", postalCode: "22600", birthDate: "1990-01-01", acceptTerms: true };
     const a = await app.inject({ method: "POST", url: "/v1/auth/register", payload: body });
     const b = await app.inject({ method: "POST", url: "/v1/auth/register", payload: { ...body, pseudo: "Autre" } });
     expect([a.statusCode, b.statusCode]).toEqual([202, 202]);
@@ -58,7 +58,7 @@ describe("authentification", () => {
   });
 
   it("refuse les mineurs et les mauvais identifiants", async () => {
-    const minor = await app.inject({ method: "POST", url: "/v1/auth/register", payload: { email: "m@test.local", password: "mot-de-passe-long", pseudo: "Mineur", postalCode: "22600", birthDate: addDaysYmd(parisYmd(new Date()), -365 * 10), acceptTerms: true } });
+    const minor = await app.inject({ method: "POST", url: "/v1/auth/register", payload: { email: "m@test.local", password: "mot-de-passe-long", pseudo: "Mineur", firstName: "Jeune", lastName: "Mineur", postalCode: "22600", birthDate: addDaysYmd(parisYmd(new Date()), -365 * 10), acceptTerms: true } });
     expect(minor.json().code).toBe("MINOR");
     const bad = await app.inject({ method: "POST", url: "/v1/auth/login", payload: { email: "personne@test.local", password: "x" } });
     expect(bad.statusCode).toBe(401);

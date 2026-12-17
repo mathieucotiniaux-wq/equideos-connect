@@ -25,6 +25,8 @@ export const date = (iso: string | null) => (iso ? d.format(new Date(iso)) : "�
 export const ACTION_LABELS: Record<string, string> = {
   register: "Inscription",
   set_status: "Changement de statut",
+  customer_verified: "N° client confirmé",
+  customer_unverified: "Vérification du n° client retirée",
   crc_view_details: "Consultation des montants (CRC)",
   hide: "Message masqué",
   report: "Signalement",

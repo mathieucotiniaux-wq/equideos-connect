@@ -15,6 +15,7 @@ import {
   listAccounts,
   listOrders,
   listReports,
+  setCustomerVerified,
 } from "../services/admin";
 
 const idParam = z.object({ id: z.uuid() });
@@ -49,6 +50,16 @@ export const adminRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }
       await decideAccount(ctx(req), req.params.id, req.body.status, req.body.reason);
       const a = await getAccount(db, req.params.id);
       return { ...a, allowedDecisions: allowedAccountDecisions(a.status) };
+    },
+  );
+
+  app.post(
+    "/accounts/:id/customer",
+    { schema: { tags, params: idParam, body: z.object({ verified: z.boolean(), reason: reason.optional() }) } },
+    async (req) => {
+      await setCustomerVerified(ctx(req), req.params.id, req.body.verified, req.body.reason);
+      const a = await getAccount(db, req.params.id);
+      return { ...a, allowedDecisions: a.id === req.auth!.accountId ? [] : allowedAccountDecisions(a.status) };
     },
   );
 
