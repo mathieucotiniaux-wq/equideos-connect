@@ -22,6 +22,7 @@ import { registerIdempotency } from "../plugins/idempotency";
 import * as cmd from "../services/group-orders/commands";
 import { getOrderView, listMine, listNearby, listSimilar, mapView, myAmountHistory } from "../services/group-orders/queries";
 import { communesByPostalCode, lookupZone } from "../services/zones";
+import { relayMapItems } from "../services/relays/queries";
 
 const idParam = z.object({ id: z.uuid() });
 const tags = ["Commander ensemble"];
@@ -120,7 +121,16 @@ export const groupOrderRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, {
       const [minLon, minLat, maxLon, maxLat] = bbox;
       if (minLon >= maxLon || minLat >= maxLat || maxLon - minLon > 20 || maxLat - minLat > 15)
         throw new AppError(400, "BBOX_INVALID", "Zone de carte invalide ou trop grande.");
-      return mapView(db, requireMember(req), bbox);
+      const actor = requireMember(req);
+      const base = await mapView(db, actor, bbox);
+      // Trouver un relais sur la même carte : un repère par commune, tous services confondus.
+      const groups = new Map(base.groups.map((g) => [g.key, { ...g, items: [...g.items] as unknown[] }]));
+      for (const r of await relayMapItems(db, actor, bbox)) {
+        const g = groups.get(r.key) ?? { key: r.key, commune: r.item.commune, lat: r.lat, lon: r.lon, items: [] };
+        g.items.push(r.item);
+        groups.set(r.key, g);
+      }
+      return { ...base, groups: [...groups.values()] };
     },
   );
 };

@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import * as fc from "fast-check";
 import {
   ACTION_RULES,
+  RELAY_ALLOWED_TRANSITIONS,
+  allowedRelayActions,
+  isRelayFinal,
+  relayDenyReason,
   GROUP_ORDER_ACTIONS,
   GROUP_ORDER_STATUSES,
   PARTICIPATION_STATUSES,
@@ -166,5 +170,25 @@ describe("montants", () => {
     expect(formatEuros(12050)).toBe("120,50 €");
     expect(parseEurosInput("120,50")).toBe(12050);
     expect(parseEurosInput("abc")).toBeNull();
+  });
+});
+
+describe("machine à états de Trouver un relais", () => {
+  const base = { status: "responses_received" as const, isInitiator: false, myResponse: null, started: false, ended: false, contestOpen: false };
+  it("l'initiateur ne répond pas à sa propre demande ; un candidat ne retient personne", () => {
+    expect(allowedRelayActions({ ...base, isInitiator: true })).not.toContain("respond");
+    expect(allowedRelayActions(base)).toEqual(["respond"]);
+  });
+  it("« Réalisée » seulement après le début du premier créneau ; désistement seulement avant la fin", () => {
+    expect(relayDenyReason("declare_done", { ...base, status: "confirmed", isInitiator: true })).toBe("NOT_STARTED");
+    expect(relayDenyReason("declare_done", { ...base, status: "confirmed", isInitiator: true, started: true })).toBeNull();
+    expect(relayDenyReason("back_out", { ...base, status: "confirmed", myResponse: "confirmed", ended: true })).toBe("ENDED");
+  });
+  it("un candidat désisté ne peut pas répondre de nouveau ; un candidat retiré si", () => {
+    expect(relayDenyReason("respond", { ...base, myResponse: "backed_out" })).toBe("RESPONSE_STATE");
+    expect(relayDenyReason("respond", { ...base, myResponse: "withdrawn" })).toBeNull();
+  });
+  it("aucun passage ne sort d'un état final", () => {
+    for (const [from] of RELAY_ALLOWED_TRANSITIONS) expect(isRelayFinal(from)).toBe(false);
   });
 });

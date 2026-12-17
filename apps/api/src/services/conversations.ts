@@ -81,7 +81,7 @@ export async function postSystemMessage(tx: Tx, interactionId: string, body: str
   await tx.update(conversation).set({ lastMessageAt: now }).where(eq(conversation.id, conversationId));
 }
 
-const visibleAuthor = (accountId: string) => sql`(m.author_id IS NULL OR NOT EXISTS (
+export const visibleAuthor = (accountId: string) => sql`(m.author_id IS NULL OR NOT EXISTS (
   SELECT 1 FROM block b WHERE (b.blocker_id = ${accountId} AND b.blocked_id = m.author_id)
                            OR (b.blocker_id = m.author_id AND b.blocked_id = ${accountId})))`;
 
@@ -94,6 +94,40 @@ export interface MessageView {
   body: string | null;
   hidden: boolean;
   createdAt: string;
+}
+
+export type MessageRow = {
+  seq: string;
+  id: string;
+  kind: "text" | "system";
+  author_id: string | null;
+  body: string;
+  hidden_at: Date | null;
+  created_at: Date;
+  pseudo: string | null;
+};
+
+/** Une page de messages d'une conversation (en ordre chronologique), sans les auteurs bloqués. */
+export async function fetchMessages(
+  db: Db | Tx,
+  conversationId: string,
+  viewerId: string,
+  opts: { before?: number; after?: number },
+): Promise<{ rows: MessageRow[]; hasMore: boolean }> {
+  const forward = opts.after !== undefined;
+  const limit = forward ? 200 : MESSAGE_PAGE_SIZE;
+  const rows = await db.execute<MessageRow>(sql`
+    SELECT m.seq, m.id, m.kind, m.author_id, m.body, m.hidden_at, m.created_at, pr.pseudo
+    FROM conversation_message m LEFT JOIN profile pr ON pr.account_id = m.author_id
+    WHERE m.conversation_id = ${conversationId} AND ${visibleAuthor(viewerId)}
+      ${opts.before !== undefined ? sql`AND m.seq < ${opts.before}` : sql``}
+      ${forward ? sql`AND m.seq > ${opts.after}` : sql``}
+    ORDER BY m.seq ${forward ? sql`ASC` : sql`DESC`}
+    LIMIT ${limit + 1}`);
+  const hasMore = rows.length > limit;
+  const page = rows.slice(0, limit);
+  if (!forward) page.reverse();
+  return { rows: page, hasMore };
 }
 
 export interface MessagePage {
@@ -115,28 +149,7 @@ export async function listMessages(
   const lastReadSeq = conversationId ? await readSeq(db, conversationId, actor.accountId) : 0;
   if (!conversationId) return { items: [], hasMore: false, canWrite: access.canWrite, lastReadSeq };
 
-  const forward = opts.after !== undefined;
-  const limit = forward ? 200 : MESSAGE_PAGE_SIZE;
-  const rows = await db.execute<{
-    seq: string;
-    id: string;
-    kind: "text" | "system";
-    author_id: string | null;
-    body: string;
-    hidden_at: Date | null;
-    created_at: Date;
-    pseudo: string | null;
-  }>(sql`
-    SELECT m.seq, m.id, m.kind, m.author_id, m.body, m.hidden_at, m.created_at, pr.pseudo
-    FROM conversation_message m LEFT JOIN profile pr ON pr.account_id = m.author_id
-    WHERE m.conversation_id = ${conversationId} AND ${visibleAuthor(actor.accountId)}
-      ${opts.before !== undefined ? sql`AND m.seq < ${opts.before}` : sql``}
-      ${forward ? sql`AND m.seq > ${opts.after}` : sql``}
-    ORDER BY m.seq ${forward ? sql`ASC` : sql`DESC`}
-    LIMIT ${limit + 1}`);
-  const hasMore = rows.length > limit;
-  const page = rows.slice(0, limit);
-  if (!forward) page.reverse();
+  const { rows: page, hasMore } = await fetchMessages(db, conversationId, actor.accountId, opts);
   return {
     items: page.map((r) => ({
       seq: Number(r.seq),
@@ -163,7 +176,7 @@ export async function listMessages(
   };
 }
 
-async function readSeq(tx: Tx, conversationId: string, accountId: string): Promise<number> {
+export async function readSeq(tx: Tx, conversationId: string, accountId: string): Promise<number> {
   const [r] = await tx
     .select({ seq: conversationRead.lastReadSeq })
     .from(conversationRead)
@@ -171,7 +184,7 @@ async function readSeq(tx: Tx, conversationId: string, accountId: string): Promi
   return r?.seq ?? 0;
 }
 
-async function setReadSeq(tx: Tx, conversationId: string, accountId: string, seq: number, now: Date) {
+export async function setReadSeq(tx: Tx, conversationId: string, accountId: string, seq: number, now: Date) {
   await tx
     .insert(conversationRead)
     .values({ conversationId, accountId, lastReadSeq: seq, updatedAt: now })
@@ -254,13 +267,24 @@ export async function markRead(db: Db, actor: Actor, orderId: string, upToSeq: n
 export async function reportMessage(c: PostCtx, messageId: string, reason: string): Promise<void> {
   const now = c.now ?? new Date();
   await c.db.transaction(async (tx) => {
-    const [m] = await tx.execute<{ id: string; author_id: string | null; interaction_id: string }>(sql`
-      SELECT m.id, m.author_id, cv.interaction_id FROM conversation_message m
+    const [m] = await tx.execute<{ id: string; author_id: string | null; interaction_id: string; kind: string; participation_id: string | null }>(sql`
+      SELECT m.id, m.author_id, cv.interaction_id, cv.kind, cv.participation_id FROM conversation_message m
       JOIN conversation cv ON cv.id = m.conversation_id WHERE m.id = ${messageId}`);
     if (!m) throw new AppError(404, "NOT_FOUND", "Ce message n'existe pas.");
-    const order = await loadOrder(tx, m.interaction_id);
-    if (!order || !(await conversationAccess(tx, order, c.actor.accountId)).member)
-      throw new AppError(404, "NOT_FOUND", "Ce message n'existe pas.");
+    let payload: Record<string, unknown> = {};
+    if (m.kind === "private") {
+      // Conversation à deux (relais) : seuls l'initiateur et le candidat peuvent signaler.
+      const [p] = await tx.execute<{ ok: boolean }>(sql`
+        SELECT (pa.account_id = ${c.actor.accountId} OR i.initiator_id = ${c.actor.accountId}) AS ok
+        FROM participation pa JOIN interaction i ON i.id = pa.interaction_id WHERE pa.id = ${m.participation_id}`);
+      if (!p?.ok) throw new AppError(404, "NOT_FOUND", "Ce message n'existe pas.");
+      payload = { service: "relay" };
+    } else {
+      const order = await loadOrder(tx, m.interaction_id);
+      if (!order || !(await conversationAccess(tx, order, c.actor.accountId)).member)
+        throw new AppError(404, "NOT_FOUND", "Ce message n'existe pas.");
+      payload = { ecCode: order.ecCode };
+    }
     if (m.author_id === null || m.author_id === c.actor.accountId)
       throw new AppError(422, "REPORT_NOT_ALLOWED", "Ce message ne peut pas être signalé.");
     const inserted = await tx
@@ -278,7 +302,7 @@ export async function reportMessage(c: PostCtx, messageId: string, reason: strin
       reason,
       requestId: c.requestId ?? null,
     });
-    await notify(tx, await crcAccounts(tx), "crc_message_reported", { interactionId: order.interactionId, payload: { ecCode: order.ecCode } });
+    await notify(tx, await crcAccounts(tx), "crc_message_reported", { interactionId: m.interaction_id, payload });
   });
 }
 
@@ -380,7 +404,7 @@ export async function conversationBadge(tx: Tx, order: OrderRow, accountId: stri
   return { unread: Number(r?.unread ?? 0), canWrite: access.canWrite };
 }
 
-function truncate(s: string, n: number): string {
+export function truncate(s: string, n: number): string {
   const one = s.replace(/\s+/g, " ").trim();
   return one.length <= n ? one : one.slice(0, n - 1).trimEnd() + "…";
 }

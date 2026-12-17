@@ -63,3 +63,15 @@ const longFr = new Intl.DateTimeFormat("fr-FR", { timeZone: PARIS_TZ, day: "nume
 export function formatShortFr(instant: Date): string {
   return longFr.format(instant);
 }
+
+const hmFr = new Intl.DateTimeFormat("fr-FR", { timeZone: PARIS_TZ, hour: "2-digit", minute: "2-digit" });
+/** « 18:00 » à l'heure de Paris. */
+export function parisHm(instant: Date): string {
+  return hmFr.format(instant);
+}
+
+/** Instant d'une date et d'une heure « HH:MM » à Paris. */
+export function parisDateTime(ymd: Ymd, hhmm: string): Date {
+  const [h, m] = hhmm.split(":").map(Number) as [number, number];
+  return parisLocalToInstant(ymd, h, m, 0, 0);
+}

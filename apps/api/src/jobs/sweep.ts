@@ -19,6 +19,7 @@ import { audit } from "../services/audit";
 import { crcAccounts, notify } from "../services/notify";
 import { closeOrder, revokePendingProposals } from "../services/group-orders/commands";
 import { postSystemMessage } from "../services/conversations";
+import { relaySweep, type RelaySweepReport } from "./relay-sweep";
 import { activeParticipantIds, computeTotals, loadOrderForUpdate, recompute, type OrderRow } from "../services/group-orders/core";
 
 const DAY = 86_400_000;
@@ -32,6 +33,7 @@ export interface SweepReport {
   remindersExtension: number;
   forcedClosed: number;
   terminated: number;
+  relay?: RelaySweepReport;
 }
 
 async function ids(db: Db, where: ReturnType<typeof sql>): Promise<string[]> {
@@ -178,6 +180,7 @@ export async function sweep(db: Db, now: Date = new Date()): Promise<SweepReport
   await handleReminders(db, now, r);
   await handleForcedClose(db, now, r);
   await handleTermination(db, now, r);
+  r.relay = await relaySweep(db, now);
   return r;
 }
 

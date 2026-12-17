@@ -59,15 +59,20 @@ export const meRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) =
     };
   });
 
-  app.get("/me/notification-preferences", { schema: { tags: ["Notifications"] } }, async (req) => ({
-    items: await memberPreferences(db, requireMember(req).accountId),
+  const prefQuery = z.object({ service: z.enum(["group_order", "relay"]).default("group_order") });
+  app.get("/me/notification-preferences", { schema: { tags: ["Notifications"], querystring: prefQuery } }, async (req) => ({
+    items: await memberPreferences(db, requireMember(req).accountId, req.query.service),
   }));
 
-  app.put("/me/notification-preferences", { schema: { tags: ["Notifications"], body: notificationPreferencesBody } }, async (req) => {
-    const actor = requireMember(req);
-    await db.transaction((tx) => savePreferences(tx, actor.accountId, req.body.items));
-    return { items: await memberPreferences(db, actor.accountId) };
-  });
+  app.put(
+    "/me/notification-preferences",
+    { schema: { tags: ["Notifications"], querystring: prefQuery, body: notificationPreferencesBody } },
+    async (req) => {
+      const actor = requireMember(req);
+      await db.transaction((tx) => savePreferences(tx, actor.accountId, req.body.items, req.query.service));
+      return { items: await memberPreferences(db, actor.accountId, req.query.service) };
+    },
+  );
 
   app.get("/notifications", { schema: { tags: ["Notifications"] } }, async (req) => {
     const actor = requireMember(req);

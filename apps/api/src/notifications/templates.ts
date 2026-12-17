@@ -2,7 +2,7 @@
  * Textes des notifications (push et e-mail). Règles : jamais de montant individuel, jamais le texte d'un message
  * de conversation, jamais d'adresse ; seulement la commune et l'identifiant EC, qui sont visibles sur la carte.
  */
-import { CRC_PHONE, endOfParisDay, formatEuros, formatShortFr } from "@equideos/shared";
+import { CRC_PHONE, endOfParisDay, formatEuros, formatShortFr, parisHm } from "@equideos/shared";
 import type { NotificationEvent } from "../services/notify";
 
 export interface TemplateContext {
@@ -101,7 +101,77 @@ export function render(event: NotificationEvent, interactionId: string | null, c
     case "account_banned":
       return t("Votre compte est fermé", `Le service client a fermé votre compte. Motif : ${motif(p.reason)}. Pour en parler : ${CRC_PHONE}.`, "/");
     case "crc_message_reported":
-      return t(`[CRC] Message signalé ${c.ecCode}`, `Un message a été signalé dans la conversation de la commande groupée${at}.`, "/");
+      return p.service === "relay"
+        ? t("[CRC] Message signalé (relais)", `Un message a été signalé dans une conversation de relais${at}.`, "/")
+        : t(`[CRC] Message signalé ${c.ecCode}`, `Un message a été signalé dans la conversation de la commande groupée${at}.`, "/");
+    default:
+      return renderRelay(event, interactionId, c);
+  }
+}
+
+/** Le jour et l'heure de début d'un créneau : « 12 janv. à 18:00 ». */
+const slotAt = (iso: unknown) => {
+  if (typeof iso !== "string") return "";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : `${formatShortFr(d)} à ${parisHm(d)}`;
+};
+
+/** Trouver un relais. Jamais d'adresse ni de texte de message : la commune et la date du premier créneau seulement. */
+function renderRelay(event: NotificationEvent, interactionId: string | null, c: TemplateContext): Rendered {
+  const path = interactionId ? `/relais/${interactionId}` : "/";
+  const at = c.commune ? ` à ${c.commune}` : "";
+  const p = c.payload;
+  const when = slotAt(p.firstSlotAt);
+  const from = when ? ` (à partir du ${when})` : "";
+  const t = (title: string, body: string, to = path): Rendered => ({ title, body, path: to });
+  switch (event) {
+    case "relay_urgent_nearby":
+      return t("Relais urgent près de chez vous", `Un membre cherche un relais${at}${from}.`);
+    case "relay_message":
+      return t("Nouveau message", `Nouveau message dans une conversation de relais${at}.`, interactionId && p.responseId ? `${path}/conversation/${String(p.responseId)}` : path);
+    case "relay_response":
+      return t("Nouvelle réponse à votre demande", `Un membre propose d'être votre relais${at}. Échangez avec lui avant de le retenir.`);
+    case "relay_selected":
+      return t("Vous êtes retenu comme relais", `Confirmez votre relais${at}${from} avant le ${slotAt(p.confirmBefore)}, sinon la demande sera rouverte.`);
+    case "relay_confirmed":
+      return t("Votre relais est confirmé", `Votre relais${at}${from} est confirmé. Donnez l'adresse et les consignes d'accès dans la conversation privée.`);
+    case "relay_declined":
+      return p.timeout
+        ? t("Pas de confirmation à temps", `Le candidat retenu pour votre relais${at} n'a pas confirmé à temps : choisissez une autre réponse.`)
+        : t("Le candidat retenu décline", `Le candidat retenu pour votre relais${at} ne peut plus : choisissez une autre réponse.`);
+    case "relay_not_retained":
+      return t("Réponse non retenue", `Votre réponse à la demande de relais${at} n'a pas été retenue. Merci pour votre proposition.`);
+    case "relay_changed":
+      return t("Une demande de relais a changé", `La demande de relais${at} a été modifiée. Vérifiez qu'elle vous convient toujours.`);
+    case "relay_reopened":
+      return t("Demande de relais rouverte", `La demande de relais${at}${from} cherche de nouveau quelqu'un. Votre réponse est toujours prise en compte.`);
+    case "relay_reminders":
+      switch (p.kind) {
+        case "no_response":
+          return t("Pas encore de réponse", `Personne n'a encore répondu à votre demande de relais${at}. Élargir les créneaux ou partager la demande peut aider.`);
+        case "confirm":
+          return t("Pensez à confirmer", `Vous êtes retenu comme relais${at}${from}. Confirmez avant le ${slotAt(p.confirmBefore)}.`);
+        case "eve":
+          return t("Relais demain", `Le relais${at} commence le ${when}.`);
+        case "how_did_it_go":
+          return t("Le relais s'est-il bien passé ?", `Déclarez le relais${at} réalisé, ou signalez un problème.`);
+        case "closed_undeclared":
+          return t("Relais clôturé sans déclaration", `Le relais${at} a été clôturé automatiquement, faute de déclaration.`);
+        default:
+          return t("Rappel", `Votre relais${at}.`);
+      }
+    case "relay_done":
+      return t("Relais déclaré réalisé", `Le relais${at} a été déclaré réalisé. En cas de désaccord, vous pouvez le contester pendant 7 jours.`);
+    case "relay_expired":
+      return t("Demande de relais expirée", `La demande de relais${at} a expiré sans relais confirmé.`);
+    case "relay_cancelled":
+      return t("Demande de relais annulée", `La demande de relais${at}${from} a été annulée.${p.reason ? ` Motif : ${motif(p.reason)}.` : ""}`);
+    case "relay_backed_out":
+      return t("Votre relais se désiste", `Votre relais${at}${from} s'est désisté. Motif : ${motif(p.reason)}. La demande est de nouveau ouverte.`);
+    case "crc_relay_contested":
+      return t("[CRC] Relais contesté", `Un relais${at} déclaré réalisé est contesté. Motif : ${motif(p.reason)}.`, "/");
+    default:
+      return t("Équidéos Connect", "Vous avez une nouvelle notification.", "/");
   }
 }
 

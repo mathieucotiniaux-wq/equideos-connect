@@ -29,6 +29,9 @@ import {
   MAX_ESTIMATE_CENTS,
   PARTICIPATION_STATUSES,
   PROPOSAL_ROLES,
+  RELAY_EXPERIENCES,
+  RELAY_RESPONSE_STATUSES,
+  RELAY_STATUSES,
   SERVICES,
 } from "@equideos/shared";
 import { uuidv7 } from "../lib/uuid";
@@ -50,6 +53,9 @@ export const groupOrderStatus = pgEnum("group_order_status", GROUP_ORDER_STATUSE
 export const participationStatus = pgEnum("participation_status", PARTICIPATION_STATUSES);
 export const proposalRole = pgEnum("proposal_role", PROPOSAL_ROLES);
 export const extensionStatus = pgEnum("extension_status", EXTENSION_STATUSES);
+export const relayStatus = pgEnum("relay_status", RELAY_STATUSES);
+export const relayResponseStatus = pgEnum("relay_response_status", RELAY_RESPONSE_STATUSES);
+export const relayExperience = pgEnum("relay_experience", RELAY_EXPERIENCES);
 
 /* ───────────── Socle commun ───────────── */
 
@@ -397,14 +403,18 @@ export const conversation = pgTable(
   {
     id: id(),
     interactionId: uuid("interaction_id").notNull().references(() => interaction.id),
-    /** « group » pour Commander ensemble ; « private » viendra avec Trouver un relais et Se dépanner. */
+    /** « group » pour Commander ensemble ; « private » : une conversation à deux par réponse (relais, dépannage). */
     kind: text("kind").notNull().default("group"),
+    /** Pour une conversation privée : la participation (réponse) qu'elle accompagne. */
+    participationId: uuid("participation_id").references(() => participation.id),
     createdAt: createdAt(),
     lastMessageAt: ts("last_message_at"),
   },
   (t) => [
     uniqueIndex("conversation_one_group_idx").on(t.interactionId).where(sql`kind = 'group'`),
+    uniqueIndex("conversation_one_private_idx").on(t.participationId).where(sql`kind = 'private'`),
     check("conversation_kind_check", sql`${t.kind} IN ('group', 'private')`),
+    check("conversation_private_check", sql`(${t.kind} = 'private') = (${t.participationId} IS NOT NULL)`),
   ],
 );
 
@@ -459,5 +469,93 @@ export const messageReport = pgTable(
   (t) => [
     uniqueIndex("message_report_once_idx").on(t.messageId, t.reporterId),
     index("message_report_open_idx").on(t.createdAt).where(sql`handled_at IS NULL`),
+  ],
+);
+
+/* ───────────── Trouver un relais ───────────── */
+
+export const relayRequest = pgTable(
+  "relay_request",
+  {
+    interactionId: uuid("interaction_id").primaryKey().references(() => interaction.id),
+    status: relayStatus("status").notNull().default("published"),
+    tasks: text("tasks").array().notNull(),
+    description: text("description").notNull(),
+    horseCount: integer("horse_count").notNull(),
+    experience: relayExperience("experience").notNull(),
+    constraints: text("constraints"),
+    /** Début du premier créneau actif (copie tenue à jour, pour la carte et les échéances). */
+    firstSlotAt: ts("first_slot_at").notNull(),
+    warningVersion: text("warning_version").notNull(),
+    warningAcceptedAt: ts("warning_accepted_at").notNull(),
+    selectedParticipationId: uuid("selected_participation_id").references(() => participation.id),
+    selectedAt: ts("selected_at"),
+    confirmDeadlineAt: ts("confirm_deadline_at"),
+    confirmedAt: ts("confirmed_at"),
+    doneAt: ts("done_at"),
+    contestedAt: ts("contested_at"),
+    contestReason: text("contest_reason"),
+    cancelReason: text("cancel_reason"),
+    firstResponseAt: ts("first_response_at"),
+  },
+  (t) => [
+    check("relay_horse_count_check", sql`${t.horseCount} BETWEEN 1 AND 10`),
+    check("relay_tasks_check", sql`cardinality(${t.tasks}) >= 1`),
+    index("relay_request_status_idx").on(t.status),
+  ],
+);
+
+/** Créneaux d'une demande. Un créneau modifié n'est pas effacé : il est remplacé (removed_at). */
+export const relaySlot = pgTable(
+  "relay_slot",
+  {
+    id: id(),
+    interactionId: uuid("interaction_id").notNull().references(() => interaction.id),
+    startsAt: ts("starts_at").notNull(),
+    endsAt: ts("ends_at").notNull(),
+    removedAt: ts("removed_at"),
+  },
+  (t) => [check("relay_slot_order_check", sql`${t.endsAt} > ${t.startsAt}`), index("relay_slot_interaction_idx").on(t.interactionId, t.startsAt)],
+);
+
+/** Réponse d'un candidat : complète sa participation (socle). */
+export const relayResponse = pgTable(
+  "relay_response",
+  {
+    participationId: uuid("participation_id").primaryKey().references(() => participation.id),
+    status: relayResponseStatus("status").notNull().default("sent"),
+    message: text("message").notNull(),
+    /** Créneaux couverts ; NULL = tous. */
+    slotIds: uuid("slot_ids").array(),
+    /** La demande a changé depuis la réponse : le candidat la garde, la corrige ou la retire. */
+    needsReview: boolean("needs_review").notNull().default(false),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+    selectedAt: ts("selected_at"),
+    confirmedAt: ts("confirmed_at"),
+    endedAt: ts("ended_at"),
+    endReason: text("end_reason"),
+  },
+  (t) => [check("relay_response_message_check", sql`char_length(${t.message}) BETWEEN 10 AND 500`)],
+);
+
+/**
+ * Annulation ou désistement de dernière minute (moins de 24 h avant le premier créneau) : compté sur le profil public
+ * pendant 12 mois, sans sanction. Le CRC peut l'écarter du compteur après contestation (motif tracé).
+ */
+export const lateCancellation = pgTable(
+  "late_cancellation",
+  {
+    id: id(),
+    accountId: uuid("account_id").notNull().references(() => account.id),
+    interactionId: uuid("interaction_id").notNull().references(() => interaction.id),
+    kind: text("kind").notNull(),
+    createdAt: createdAt(),
+    voidedAt: ts("voided_at"),
+    voidedBy: uuid("voided_by").references(() => account.id),
+    voidReason: text("void_reason"),
+  },
+  (t) => [
+    check("late_cancellation_kind_check", sql`${t.kind} IN ('initiator_cancel', 'relay_back_out')`),
+    index("late_cancellation_account_idx").on(t.accountId, t.createdAt),
   ],
 );

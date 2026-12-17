@@ -184,10 +184,10 @@ async function finish(db: Db, id: string, s: { push?: string; email?: string }, 
 async function orderContexts(db: Db, ids: string[]) {
   const map = new Map<string, { commune: string; ecCode: string; deadline: string }>();
   if (ids.length === 0) return map;
-  const rows = await db.execute<{ id: string; ec_code: string; name: string; department: string; deadline: string }>(sql`
+  const rows = await db.execute<{ id: string; ec_code: string | null; name: string; department: string; deadline: string }>(sql`
     SELECT i.id, go.ec_code, c.name, c.department, to_char(i.deadline_at AT TIME ZONE 'Europe/Paris', 'YYYY-MM-DD') AS deadline
-    FROM interaction i JOIN group_order go ON go.interaction_id = i.id JOIN commune c ON c.insee = i.commune_insee
+    FROM interaction i LEFT JOIN group_order go ON go.interaction_id = i.id JOIN commune c ON c.insee = i.commune_insee
     WHERE i.id IN ${sql`(${sql.join(ids.map((x) => sql`${x}::uuid`), sql`, `)})`}`);
-  for (const o of rows) map.set(o.id, { commune: `${o.name} (${o.department})`, ecCode: o.ec_code, deadline: o.deadline });
+  for (const o of rows) map.set(o.id, { commune: `${o.name} (${o.department})`, ecCode: o.ec_code ?? "", deadline: o.deadline });
   return map;
 }

@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { account, notification, notificationPreference } from "../db/schema";
 import type { Tx } from "../db/client";
-import { MEMBER_NOTIFICATION_EVENTS } from "@equideos/shared";
+import { MEMBER_NOTIFICATION_EVENTS, RELAY_NOTIFICATION_EVENTS } from "@equideos/shared";
 
 /** Événements de Commander ensemble et canal par défaut (voir la spécification). */
 export const EVENTS = {
@@ -36,19 +36,41 @@ export const EVENTS = {
   account_refused: { push: false, email: true },
   account_suspended: { push: false, email: true },
   account_banned: { push: false, email: true },
+  // Trouver un relais
+  relay_urgent_nearby: { push: false, email: false }, // alerte de proximité : seulement si le membre l'active
+  relay_message: { push: true, email: false },
+  relay_response: { push: true, email: false },
+  relay_selected: { push: true, email: true },
+  relay_confirmed: { push: true, email: true },
+  relay_declined: { push: true, email: false },
+  relay_not_retained: { push: true, email: false },
+  relay_changed: { push: true, email: false },
+  relay_reopened: { push: true, email: false },
+  relay_reminders: { push: true, email: false },
+  relay_done: { push: true, email: false },
+  relay_expired: { push: true, email: false },
+  relay_cancelled: { push: true, email: true },
+  relay_backed_out: { push: true, email: true },
+  crc_relay_contested: { push: false, email: true },
 } as const;
 export type NotificationEvent = keyof typeof EVENTS;
 
-const LOCKED = new Set<string>(MEMBER_NOTIFICATION_EVENTS.filter((e) => "locked" in e && e.locked).map((e) => e.event));
+export type PreferenceService = "group_order" | "relay";
+const CATALOG = { group_order: MEMBER_NOTIFICATION_EVENTS, relay: RELAY_NOTIFICATION_EVENTS } as const;
+const LOCKED = new Set<string>(
+  [...MEMBER_NOTIFICATION_EVENTS, ...RELAY_NOTIFICATION_EVENTS].filter((e) => "locked" in e && e.locked).map((e) => e.event),
+);
+/** Service dont dépend le réglage d'un événement. */
+const serviceOf = (event: string): PreferenceService => (event.startsWith("relay_") ? "relay" : "group_order");
 
 /** Réglages effectifs d'un membre : son choix s'il en a fait un, sinon le réglage par défaut. */
-export async function memberPreferences(tx: Tx, accountId: string) {
+export async function memberPreferences(tx: Tx, accountId: string, service: PreferenceService = "group_order") {
   const rows = await tx
     .select()
     .from(notificationPreference)
-    .where(and(eq(notificationPreference.accountId, accountId), eq(notificationPreference.service, "group_order")));
+    .where(and(eq(notificationPreference.accountId, accountId), eq(notificationPreference.service, service)));
   const mine = new Map(rows.map((r) => [r.event, r]));
-  return MEMBER_NOTIFICATION_EVENTS.map((e) => {
+  return (CATALOG[service] as readonly { event: keyof typeof EVENTS; label: string; locked?: boolean }[]).map((e) => {
     const locked = "locked" in e && e.locked === true;
     const def = EVENTS[e.event];
     const p = locked ? undefined : mine.get(e.event);
@@ -56,13 +78,18 @@ export async function memberPreferences(tx: Tx, accountId: string) {
   });
 }
 
-export async function savePreferences(tx: Tx, accountId: string, items: { event: string; push: boolean; email: boolean }[]) {
-  const allowed = new Set<string>(MEMBER_NOTIFICATION_EVENTS.filter((e) => !LOCKED.has(e.event)).map((e) => e.event));
+export async function savePreferences(
+  tx: Tx,
+  accountId: string,
+  items: { event: string; push: boolean; email: boolean }[],
+  service: PreferenceService = "group_order",
+) {
+  const allowed = new Set<string>(CATALOG[service].filter((e) => !LOCKED.has(e.event)).map((e) => e.event));
   for (const it of items) {
     if (!allowed.has(it.event)) continue;
     await tx
       .insert(notificationPreference)
-      .values({ accountId, service: "group_order", event: it.event, push: it.push, email: it.email })
+      .values({ accountId, service, event: it.event, push: it.push, email: it.email })
       .onConflictDoUpdate({
         target: [notificationPreference.accountId, notificationPreference.service, notificationPreference.event],
         set: { push: it.push, email: it.email },
@@ -87,7 +114,7 @@ export async function notify(tx: Tx, recipients: string[], event: NotificationEv
   const prefs = await tx
     .select()
     .from(notificationPreference)
-    .where(and(inArray(notificationPreference.accountId, unique), eq(notificationPreference.service, "group_order"), eq(notificationPreference.event, event)));
+    .where(and(inArray(notificationPreference.accountId, unique), eq(notificationPreference.service, serviceOf(event)), eq(notificationPreference.event, event)));
   const byAccount = new Map(prefs.map((p) => [p.accountId, p]));
   const rows = unique.map((accountId) => {
     // Une notification « verrouillée » part toujours selon le réglage par défaut.
