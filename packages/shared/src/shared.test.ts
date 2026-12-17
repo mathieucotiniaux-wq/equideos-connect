@@ -1,0 +1,170 @@
+import { describe, expect, it } from "vitest";
+import * as fc from "fast-check";
+import {
+  ACTION_RULES,
+  GROUP_ORDER_ACTIONS,
+  GROUP_ORDER_STATUSES,
+  PARTICIPATION_STATUSES,
+  allowedActions,
+  canDo,
+  denyReason,
+  type ActionContext,
+  type GroupOrderAction,
+  type GroupOrderStatus,
+} from "./index";
+import { EC_ALPHABET, generateEcCode, isValidEcCode, normalizeEcCode } from "./ec-code";
+import { addDaysYmd, daysBetweenYmd, endOfParisDay, parisYmd } from "./dates";
+import { formatEuros, parseEurosInput } from "./money";
+
+const base: ActionContext = {
+  orderStatus: "seeking",
+  deadlinePassed: false,
+  isInitiator: false,
+  isReceiver: false,
+  myParticipation: null,
+  activeCount: 3,
+  hasPendingExtension: false,
+  hasVotedExtension: false,
+  hasPendingProposalForMe: false,
+};
+
+/**
+ * Tableau de référence : pour chaque action, les états de commande où elle peut être permise.
+ * Si la machine à états change, ce tableau doit changer aussi (c'est voulu).
+ */
+const EXPECTED_STATES: Record<GroupOrderAction, GroupOrderStatus[]> = {
+  edit_draft: ["draft"],
+  publish: ["draft"],
+  edit_description: ["draft", "seeking", "franco_reached"],
+  cancel_order: ["draft", "seeking", "franco_reached", "ordering"],
+  advance_deadline: ["seeking", "franco_reached"],
+  propose_extension: ["seeking", "franco_reached"],
+  vote_extension: ["seeking", "franco_reached"],
+  propose_role: ["seeking", "franco_reached"],
+  answer_role_proposal: ["seeking", "franco_reached"],
+  declare_delivered: ["completed"],
+  terminate: ["delivered"],
+  join: ["seeking", "franco_reached"],
+  edit_estimate: ["seeking", "franco_reached"],
+  withdraw: ["seeking", "franco_reached"],
+  declare_placed: ["seeking", "franco_reached", "ordering"],
+  declare_paid: ["seeking", "franco_reached", "ordering"],
+  cancel_my_order: ["seeking", "franco_reached", "ordering"],
+};
+
+describe("machine à états", () => {
+  it("couvre toutes les actions", () => {
+    expect(Object.keys(ACTION_RULES).sort()).toEqual([...GROUP_ORDER_ACTIONS].sort());
+  });
+
+  it("n'accepte chaque action que dans les états prévus, quel que soit le reste du contexte", () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom(...GROUP_ORDER_ACTIONS),
+        fc.record({
+          orderStatus: fc.constantFrom(...GROUP_ORDER_STATUSES),
+          deadlinePassed: fc.boolean(),
+          isInitiator: fc.boolean(),
+          isReceiver: fc.boolean(),
+          myParticipation: fc.constantFrom(null, ...PARTICIPATION_STATUSES),
+          activeCount: fc.integer({ min: 1, max: 10 }),
+          hasPendingExtension: fc.boolean(),
+          hasVotedExtension: fc.boolean(),
+          hasPendingProposalForMe: fc.boolean(),
+        }),
+        (action, ctx) => {
+          if (canDo(action, ctx)) expect(EXPECTED_STATES[action]).toContain(ctx.orderStatus);
+        },
+      ),
+      { numRuns: 20_000 },
+    );
+  });
+
+  it("chaque action est possible dans au moins un contexte de chacun de ses états", () => {
+    for (const action of GROUP_ORDER_ACTIONS) {
+      for (const status of EXPECTED_STATES[action]) {
+        let found = false;
+        for (const isInitiator of [true, false])
+          for (const isReceiver of [true, false])
+            for (const myParticipation of [null, ...PARTICIPATION_STATUSES])
+              for (const activeCount of [1, 3])
+                for (const hasPendingExtension of [true, false])
+                  for (const hasPendingProposalForMe of [true, false]) {
+                    const ctx = { ...base, orderStatus: status, isInitiator, isReceiver, myParticipation, activeCount, hasPendingExtension, hasPendingProposalForMe };
+                    if (canDo(action, ctx)) found = true;
+                  }
+        expect(found, `${action} en ${status}`).toBe(true);
+      }
+    }
+  });
+
+  it("refuse les actions d'inscription après la date limite", () => {
+    const ctx = { ...base, deadlinePassed: true, myParticipation: "interested" as const };
+    expect(denyReason("join", { ...ctx, myParticipation: null })).toBe("DEADLINE_PASSED");
+    expect(denyReason("edit_estimate", ctx)).toBe("DEADLINE_PASSED");
+    expect(denyReason("withdraw", ctx)).toBe("DEADLINE_PASSED");
+    expect(canDo("declare_placed", ctx)).toBe(true);
+  });
+
+  it("l'initiateur ne peut ni rejoindre ni se retirer", () => {
+    const ctx = { ...base, isInitiator: true, myParticipation: "interested" as const };
+    expect(canDo("withdraw", ctx)).toBe(false);
+    expect(canDo("join", ctx)).toBe(false);
+  });
+
+  it("un participant passé peut déclarer réglé ou annuler, pas se retirer", () => {
+    const ctx = { ...base, myParticipation: "placed" as const };
+    expect(allowedActions(ctx)).toEqual(expect.arrayContaining(["declare_paid", "cancel_my_order"]));
+    expect(canDo("withdraw", ctx)).toBe(false);
+    expect(canDo("cancel_my_order", { ...ctx, myParticipation: "paid" })).toBe(false);
+  });
+
+  it("avancer la date limite exige d'être seul", () => {
+    const ctx = { ...base, isInitiator: true, myParticipation: "interested" as const };
+    expect(canDo("advance_deadline", { ...ctx, activeCount: 1 })).toBe(true);
+    expect(canDo("advance_deadline", { ...ctx, activeCount: 2 })).toBe(false);
+  });
+
+  it("un participant retiré peut rejoindre à nouveau", () => {
+    expect(canDo("join", { ...base, myParticipation: "withdrawn" })).toBe(true);
+    expect(canDo("join", { ...base, myParticipation: "cancelled" })).toBe(false);
+  });
+});
+
+describe("identifiant EC", () => {
+  it("a 32 symboles sans O, 0, I ni 1", () => {
+    expect(EC_ALPHABET).toHaveLength(32);
+    expect(EC_ALPHABET).not.toMatch(/[O0I1]/);
+  });
+  it("génère des codes valides", () => {
+    for (let i = 0; i < 1000; i++) expect(isValidEcCode(generateEcCode())).toBe(true);
+  });
+  it("normalise la saisie", () => {
+    expect(normalizeEcCode("ec 7k4p2q")).toBe("EC-7K4P2Q");
+    expect(normalizeEcCode("EC-7K4P20")).toBeNull();
+  });
+});
+
+describe("dates à l'heure de Paris", () => {
+  it("place la date limite en fin de journée, hiver comme été", () => {
+    expect(endOfParisDay("2027-01-12").toISOString()).toBe("2027-01-12T22:59:59.999Z");
+    expect(endOfParisDay("2027-07-12").toISOString()).toBe("2027-07-12T21:59:59.999Z");
+    expect(endOfParisDay("2027-03-28").toISOString()).toBe("2027-03-28T21:59:59.999Z"); // passage à l'heure d'été
+  });
+  it("donne le jour parisien d'un instant", () => {
+    expect(parisYmd(new Date("2027-01-12T23:30:00Z"))).toBe("2027-01-13");
+  });
+  it("compte les jours", () => {
+    expect(addDaysYmd("2026-12-30", 3)).toBe("2027-01-02");
+    expect(daysBetweenYmd("2026-12-17", "2027-01-12")).toBe(26);
+  });
+});
+
+describe("montants", () => {
+  it("formate et lit les euros", () => {
+    expect(formatEuros(28500)).toBe("285 €");
+    expect(formatEuros(12050)).toBe("120,50 €");
+    expect(parseEurosInput("120,50")).toBe(12050);
+    expect(parseEurosInput("abc")).toBeNull();
+  });
+});

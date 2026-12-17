@@ -1,0 +1,388 @@
+/**
+ * Schéma de la base (voir « Base de données » dans la spécification technique).
+ * Conventions : uuid v7, dates en timestamptz (UTC), montants en centimes HT, aucune suppression physique.
+ * Les déclencheurs et les droits du rôle applicatif sont dans la migration SQL manuelle qui suit la migration générée.
+ */
+import { sql } from "drizzle-orm";
+import {
+  bigserial,
+  boolean,
+  check,
+  customType,
+  doublePrecision,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import {
+  ACCOUNT_ROLES,
+  ACCOUNT_STATUSES,
+  EXTENSION_STATUSES,
+  GROUP_ORDER_STATUSES,
+  MAX_ESTIMATE_CENTS,
+  PARTICIPATION_STATUSES,
+  PROPOSAL_ROLES,
+  SERVICES,
+} from "@equideos/shared";
+import { uuidv7 } from "../lib/uuid";
+
+const citext = customType<{ data: string }>({ dataType: () => "citext" });
+/** Point géographique calculé par la base depuis lat/lon ; jamais lu directement par le serveur. */
+const geographyPoint = customType<{ data: string }>({ dataType: () => "geography(Point,4326)" });
+
+const id = () => uuid("id").primaryKey().$defaultFn(uuidv7);
+const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
+const createdAt = () => ts("created_at").notNull().defaultNow();
+const pointFrom = (lon: string, lat: string) =>
+  geographyPoint("approx_point").generatedAlwaysAs(sql.raw(`ST_SetSRID(ST_MakePoint(${lon}, ${lat}), 4326)::geography`));
+
+export const accountStatus = pgEnum("account_status", ACCOUNT_STATUSES);
+export const accountRole = pgEnum("account_role", ACCOUNT_ROLES);
+export const serviceType = pgEnum("service_type", SERVICES);
+export const groupOrderStatus = pgEnum("group_order_status", GROUP_ORDER_STATUSES);
+export const participationStatus = pgEnum("participation_status", PARTICIPATION_STATUSES);
+export const proposalRole = pgEnum("proposal_role", PROPOSAL_ROLES);
+export const extensionStatus = pgEnum("extension_status", EXTENSION_STATUSES);
+
+/* ───────────── Socle commun ───────────── */
+
+export const account = pgTable("account", {
+  id: id(),
+  email: citext("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  status: accountStatus("status").notNull().default("pending"),
+  roles: accountRole("roles").array().notNull().default(sql`'{member}'::account_role[]`),
+  adultDeclared: boolean("adult_declared").notNull(),
+  newsletter: boolean("newsletter").notNull().default(false),
+  lastActiveAt: ts("last_active_at"),
+  validatedAt: ts("validated_at"),
+  anonymizedAt: ts("anonymized_at"),
+  createdAt: createdAt(),
+  version: integer("version").notNull().default(1),
+});
+
+export const commune = pgTable(
+  "commune",
+  {
+    insee: text("insee").primaryKey(),
+    name: text("name").notNull(),
+    department: text("department").notNull(),
+    postalCodes: text("postal_codes").array().notNull(),
+    lat: doublePrecision("lat").notNull(),
+    lon: doublePrecision("lon").notNull(),
+    centroid: geographyPoint("centroid").generatedAlwaysAs(sql`ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography`),
+  },
+  (t) => [index("commune_postal_codes_idx").using("gin", t.postalCodes)],
+);
+
+export const profile = pgTable(
+  "profile",
+  {
+    accountId: uuid("account_id").primaryKey().references(() => account.id),
+    pseudo: citext("pseudo").notNull().unique(),
+    bio: text("bio"),
+    avatarKey: text("avatar_key"),
+    postalCode: text("postal_code").notNull(),
+    communeInsee: text("commune_insee").notNull().references(() => commune.insee),
+    lat: doublePrecision("lat").notNull(),
+    lon: doublePrecision("lon").notNull(),
+    approxPoint: pointFrom("lon", "lat"),
+    radiusKm: integer("radius_km").notNull().default(30),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    check("profile_radius_km_check", sql`${t.radiusKm} BETWEEN 5 AND 100`),
+    index("profile_point_idx").using("gist", t.approxPoint),
+  ],
+);
+
+export const privateIdentity = pgTable("private_identity", {
+  accountId: uuid("account_id").primaryKey().references(() => account.id),
+  lastName: text("last_name"),
+  firstName: text("first_name"),
+  phone: text("phone"),
+  customerNumberEnc: text("customer_number_enc"),
+  customerVerifiedAt: ts("customer_verified_at"),
+});
+
+export const session = pgTable(
+  "session",
+  {
+    id: id(),
+    accountId: uuid("account_id").notNull().references(() => account.id),
+    tokenHash: text("token_hash").notNull().unique(),
+    deviceLabel: text("device_label"),
+    pushToken: text("push_token"),
+    createdAt: createdAt(),
+    lastUsedAt: ts("last_used_at").notNull().defaultNow(),
+    expiresAt: ts("expires_at").notNull(),
+    revokedAt: ts("revoked_at"),
+  },
+  (t) => [index("session_account_idx").on(t.accountId)],
+);
+
+export const consent = pgTable("consent", {
+  id: id(),
+  accountId: uuid("account_id").notNull().references(() => account.id),
+  document: text("document").notNull(),
+  version: text("version").notNull(),
+  acceptedAt: ts("accepted_at").notNull().defaultNow(),
+});
+
+export const block = pgTable(
+  "block",
+  {
+    blockerId: uuid("blocker_id").notNull().references(() => account.id),
+    blockedId: uuid("blocked_id").notNull().references(() => account.id),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.blockerId, t.blockedId] })],
+);
+
+export const auditLog = pgTable(
+  "audit_log",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    at: ts("at").notNull().defaultNow(),
+    actorId: uuid("actor_id"),
+    actorRole: text("actor_role").notNull(),
+    entityType: text("entity_type").notNull(),
+    entityId: uuid("entity_id").notNull(),
+    action: text("action").notNull(),
+    before: jsonb("before"),
+    after: jsonb("after"),
+    reason: text("reason"),
+    requestId: text("request_id"),
+  },
+  (t) => [index("audit_entity_idx").on(t.entityType, t.entityId)],
+);
+
+/* ───────────── Référentiels de franco ───────────── */
+
+export const deliveryZone = pgTable("delivery_zone", {
+  id: id(),
+  code: text("code").notNull().unique(),
+  label: text("label").notNull(),
+  active: boolean("active").notNull().default(true),
+});
+
+export const francoGridVersion = pgTable("franco_grid_version", {
+  id: id(),
+  effectiveFrom: ts("effective_from").notNull(),
+  effectiveTo: ts("effective_to"),
+  note: text("note"),
+  createdBy: uuid("created_by"),
+  createdAt: createdAt(),
+});
+
+export const francoThreshold = pgTable(
+  "franco_threshold",
+  {
+    gridVersionId: uuid("grid_version_id").notNull().references(() => francoGridVersion.id),
+    zoneId: uuid("zone_id").notNull().references(() => deliveryZone.id),
+    /** null = pas de commande groupée possible dans cette zone (zone 4). */
+    thresholdCents: integer("threshold_cents"),
+  },
+  (t) => [primaryKey({ columns: [t.gridVersionId, t.zoneId] })],
+);
+
+export const postalZoneRule = pgTable(
+  "postal_zone_rule",
+  {
+    gridVersionId: uuid("grid_version_id").notNull().references(() => francoGridVersion.id),
+    /** Département (« 22 », « 2A ») ou code postal complet (« 22600 ») ; le plus précis l'emporte. */
+    prefix: text("prefix").notNull(),
+    zoneId: uuid("zone_id").notNull().references(() => deliveryZone.id),
+  },
+  (t) => [primaryKey({ columns: [t.gridVersionId, t.prefix] })],
+);
+
+/* ───────────── Interactions (socle des 4 services) ───────────── */
+
+export const interaction = pgTable(
+  "interaction",
+  {
+    id: id(),
+    service: serviceType("service").notNull(),
+    initiatorId: uuid("initiator_id").notNull().references(() => account.id),
+    /** Statut propre au service ; pour Commander ensemble, voir group_order.status. */
+    communeInsee: text("commune_insee").notNull().references(() => commune.insee),
+    lat: doublePrecision("lat").notNull(),
+    lon: doublePrecision("lon").notNull(),
+    approxPoint: pointFrom("lon", "lat"),
+    deadlineAt: ts("deadline_at").notNull(),
+    createdAt: createdAt(),
+    publishedAt: ts("published_at"),
+    closedAt: ts("closed_at"),
+    archivedAt: ts("archived_at"),
+    version: integer("version").notNull().default(1),
+  },
+  (t) => [index("interaction_point_idx").using("gist", t.approxPoint), index("interaction_service_deadline_idx").on(t.service, t.deadlineAt)],
+);
+
+export const participation = pgTable(
+  "participation",
+  {
+    id: id(),
+    interactionId: uuid("interaction_id").notNull().references(() => interaction.id),
+    accountId: uuid("account_id").notNull().references(() => account.id),
+    status: participationStatus("status").notNull(),
+    joinedAt: ts("joined_at").notNull().defaultNow(),
+    endedAt: ts("ended_at"),
+    endReason: text("end_reason"),
+  },
+  (t) => [
+    uniqueIndex("participation_one_active_idx")
+      .on(t.interactionId, t.accountId)
+      .where(sql`status IN ('interested', 'placed', 'paid')`),
+    index("participation_account_idx").on(t.accountId, t.status),
+    index("participation_interaction_idx").on(t.interactionId),
+  ],
+);
+
+/* ───────────── Commander ensemble ───────────── */
+
+export const groupOrder = pgTable(
+  "group_order",
+  {
+    interactionId: uuid("interaction_id").primaryKey().references(() => interaction.id),
+    ecCode: text("ec_code").notNull().unique(),
+    status: groupOrderStatus("status").notNull().default("draft"),
+    deliveryPostalCode: text("delivery_postal_code").notNull(),
+    zoneId: uuid("zone_id").notNull().references(() => deliveryZone.id),
+    gridVersionId: uuid("grid_version_id").notNull().references(() => francoGridVersion.id),
+    thresholdCents: integer("threshold_cents").notNull(),
+    receiverId: uuid("receiver_id").notNull().references(() => account.id),
+    receiverLater: boolean("receiver_later").notNull().default(false),
+    description: text("description"),
+    totalCents: integer("total_cents").notNull().default(0),
+    placedCents: integer("placed_cents").notNull().default(0),
+    paidCents: integer("paid_cents").notNull().default(0),
+    participantCount: integer("participant_count").notNull().default(0),
+    francoReachedAt: ts("franco_reached_at"),
+    completedAt: ts("completed_at"),
+    deliveredAt: ts("delivered_at"),
+    terminatedAt: ts("terminated_at"),
+    forcedClosedAt: ts("forced_closed_at"),
+    cancelReason: text("cancel_reason"),
+  },
+  (t) => [
+    check("group_order_threshold_check", sql`${t.thresholdCents} > 0`),
+    check("group_order_totals_check", sql`${t.totalCents} >= 0 AND ${t.placedCents} >= 0 AND ${t.paidCents} >= 0`),
+    index("group_order_status_idx").on(t.status),
+  ],
+);
+
+export const groupOrderParticipation = pgTable(
+  "group_order_participation",
+  {
+    participationId: uuid("participation_id").primaryKey().references(() => participation.id),
+    estimateCents: integer("estimate_cents").notNull(),
+    placedAt: ts("placed_at"),
+    paidAt: ts("paid_at"),
+  },
+  (t) => [check("gop_estimate_check", sql`${t.estimateCents} > 0 AND ${t.estimateCents} <= ${sql.raw(String(MAX_ESTIMATE_CENTS))}`)],
+);
+
+export const roleProposal = pgTable(
+  "role_proposal",
+  {
+    id: id(),
+    interactionId: uuid("interaction_id").notNull().references(() => interaction.id),
+    role: proposalRole("role").notNull(),
+    candidateId: uuid("candidate_id").notNull().references(() => account.id),
+    proposedBy: uuid("proposed_by").notNull().references(() => account.id),
+    createdAt: createdAt(),
+    answer: text("answer"),
+    answeredAt: ts("answered_at"),
+    revokedAt: ts("revoked_at"),
+  },
+  (t) => [
+    uniqueIndex("role_proposal_one_pending_idx")
+      .on(t.interactionId, t.role)
+      .where(sql`answer IS NULL AND revoked_at IS NULL`),
+    check("role_proposal_answer_check", sql`${t.answer} IS NULL OR ${t.answer} IN ('accepted', 'declined')`),
+  ],
+);
+
+export const deadlineExtension = pgTable(
+  "deadline_extension",
+  {
+    id: id(),
+    interactionId: uuid("interaction_id").notNull().references(() => interaction.id),
+    currentDeadlineAt: ts("current_deadline_at").notNull(),
+    proposedDeadlineAt: ts("proposed_deadline_at").notNull(),
+    message: text("message"),
+    status: extensionStatus("status").notNull().default("pending"),
+    createdAt: createdAt(),
+    decidedAt: ts("decided_at"),
+  },
+  (t) => [uniqueIndex("deadline_extension_one_pending_idx").on(t.interactionId).where(sql`status = 'pending'`)],
+);
+
+export const deadlineExtensionVote = pgTable(
+  "deadline_extension_vote",
+  {
+    extensionId: uuid("extension_id").notNull().references(() => deadlineExtension.id),
+    accountId: uuid("account_id").notNull().references(() => account.id),
+    accept: boolean("accept").notNull(),
+    votedAt: ts("voted_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.extensionId, t.accountId] })],
+);
+
+/* ───────────── Notifications ───────────── */
+
+export const notification = pgTable(
+  "notification",
+  {
+    id: id(),
+    accountId: uuid("account_id").notNull().references(() => account.id),
+    event: text("event").notNull(),
+    interactionId: uuid("interaction_id").references(() => interaction.id),
+    payload: jsonb("payload").notNull().default(sql`'{}'::jsonb`),
+    createdAt: createdAt(),
+    readAt: ts("read_at"),
+    pushStatus: text("push_status").notNull().default("pending"),
+    emailStatus: text("email_status").notNull().default("none"),
+    attempts: integer("attempts").notNull().default(0),
+    sentAt: ts("sent_at"),
+    /** Clé anti-doublon : un même rappel n'est jamais envoyé deux fois. */
+    dedupeKey: text("dedupe_key").unique(),
+  },
+  (t) => [index("notification_account_idx").on(t.accountId, t.createdAt), index("notification_pending_idx").on(t.pushStatus)],
+);
+
+export const notificationPreference = pgTable(
+  "notification_preference",
+  {
+    accountId: uuid("account_id").notNull().references(() => account.id),
+    service: serviceType("service").notNull(),
+    event: text("event").notNull(),
+    push: boolean("push").notNull(),
+    email: boolean("email").notNull(),
+    radiusKm: integer("radius_km"),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.service, t.event] })],
+);
+
+/** Réponses mémorisées des actions envoyées avec un en-tête Idempotency-Key. */
+export const idempotencyKey = pgTable(
+  "idempotency_key",
+  {
+    accountId: uuid("account_id").notNull().references(() => account.id),
+    key: text("key").notNull(),
+    route: text("route").notNull(),
+    statusCode: integer("status_code").notNull(),
+    response: jsonb("response"),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.key] })],
+);

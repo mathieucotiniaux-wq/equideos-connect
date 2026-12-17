@@ -1,0 +1,62 @@
+import { z } from "zod";
+import { MAX_ESTIMATE_CENTS } from "./constants";
+import { PROPOSAL_ROLES } from "./enums";
+
+export const ymdSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date attendue au format AAAA-MM-JJ");
+export const postalCodeSchema = z.string().regex(/^\d{5}$/, "Code postal à 5 chiffres");
+export const estimateCentsSchema = z
+  .number()
+  .int()
+  .positive("Le montant doit être supérieur à 0")
+  .max(MAX_ESTIMATE_CENTS, "Montant limité à 5 000 € HT par participant");
+/** Code INSEE de la commune, quand plusieurs communes partagent un code postal. */
+export const communeInseeSchema = z.string().regex(/^[0-9][0-9AB][0-9]{3}$/, "Code commune invalide");
+export const reasonSchema = z.string().trim().min(5, "Motif trop court").max(500);
+
+export const registerBody = z.object({
+  email: z.string().trim().toLowerCase().email().max(254),
+  password: z.string().min(10, "10 caractères minimum").max(200),
+  pseudo: z
+    .string()
+    .trim()
+    .min(3)
+    .max(24)
+    .regex(/^[A-Za-z0-9_.-]+$/, "Lettres, chiffres, point, tiret ou souligné"),
+  postalCode: postalCodeSchema,
+  communeInsee: communeInseeSchema.optional(),
+  birthDate: ymdSchema,
+  acceptTerms: z.literal(true),
+  newsletter: z.boolean().optional(),
+});
+export type RegisterBody = z.infer<typeof registerBody>;
+
+export const loginBody = z.object({
+  email: z.string().trim().toLowerCase().email(),
+  password: z.string().min(1).max(200),
+});
+export type LoginBody = z.infer<typeof loginBody>;
+
+export const createGroupOrderBody = z.object({
+  postalCode: postalCodeSchema,
+  communeInsee: communeInseeSchema.optional(),
+  deadline: ymdSchema,
+  estimateCents: estimateCentsSchema,
+  description: z.string().trim().max(1000).optional(),
+  receiverLater: z.boolean().optional(),
+});
+export type CreateGroupOrderBody = z.infer<typeof createGroupOrderBody>;
+
+export const updateGroupOrderBody = createGroupOrderBody.partial();
+export type UpdateGroupOrderBody = z.infer<typeof updateGroupOrderBody>;
+
+export const joinBody = z.object({ estimateCents: estimateCentsSchema });
+export const editEstimateBody = z.object({ estimateCents: estimateCentsSchema, confirmBelowThreshold: z.boolean().optional() });
+export const withdrawBody = z.object({ confirmBelowThreshold: z.boolean().optional() });
+export const placedBody = z.object({ actualCents: estimateCentsSchema.optional() });
+export const reasonBody = z.object({ reason: reasonSchema });
+export const deadlineBody = z.object({ deadline: ymdSchema });
+export const extensionBody = z.object({ deadline: ymdSchema, message: z.string().trim().max(500).optional() });
+export const voteBody = z.object({ accept: z.boolean() });
+export const roleProposalBody = z.object({ role: z.enum(PROPOSAL_ROLES), candidatePseudo: z.string().trim().min(1) });
+
+export const listScope = z.enum(["nearby", "mine"]);

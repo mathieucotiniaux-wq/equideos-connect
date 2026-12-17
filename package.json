@@ -1,0 +1,15 @@
+{
+  "name": "equideos-connect",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "api:dev": "pnpm --filter @equideos/api dev",
+    "api:worker": "pnpm --filter @equideos/api worker",
+    "db:migrate": "pnpm --filter @equideos/api db:migrate",
+    "db:seed": "pnpm --filter @equideos/api db:seed",
+    "mobile": "pnpm --filter @equideos/mobile start"
+  }
+}

@@ -1,0 +1,64 @@
+/**
+ * Données de démonstration autour de Loudéac (membres fictifs, aucune donnée réelle).
+ * Mot de passe de tous les comptes de démo : « demo-equideos » (développement local uniquement).
+ */
+import { addDaysYmd, parisYmd } from "@equideos/shared";
+import { createDb } from "./client";
+import { seedReference } from "./reference";
+import { config } from "../lib/config";
+import { register, setAccountStatus } from "../services/auth";
+import * as cmd from "../services/group-orders/commands";
+import { account } from "./schema";
+import { eq } from "drizzle-orm";
+
+const PASSWORD = "demo-equideos";
+const MEMBERS = [
+  { pseudo: "Lou_22", postalCode: "22600", communeInsee: "22283" },
+  { pseudo: "Claire_M", postalCode: "22600", communeInsee: "22093" },
+  { pseudo: "Hugo.B", postalCode: "22600", communeInsee: "22370" },
+  { pseudo: "Elsa_V", postalCode: "22460" },
+  { pseudo: "Marc_P", postalCode: "22210" },
+  { pseudo: "Nina_R", postalCode: "22460" },
+  { pseudo: "Paul_G", postalCode: "22530" },
+  { pseudo: "Sarah_L", postalCode: "56300" },
+  { pseudo: "Yann_K", postalCode: "22600", communeInsee: "22093" },
+];
+
+const { db, client } = createDb(config.databaseOwnerUrl(), 2);
+await seedReference(db);
+
+const ids: Record<string, string> = {};
+for (const m of MEMBERS) {
+  const email = `${m.pseudo.toLowerCase().replace(/[^a-z0-9]/g, "")}@demo.equideos.test`;
+  await register(db, { email, password: PASSWORD, pseudo: m.pseudo, postalCode: m.postalCode, communeInsee: m.communeInsee, birthDate: "1985-05-14", acceptTerms: true });
+  ids[m.pseudo] = await setAccountStatus(db, email, "validated", null, "données de démonstration");
+}
+await register(db, { email: "crc@demo.equideos.test", password: PASSWORD, pseudo: "CRC_Equideos", postalCode: "22600", birthDate: "1980-01-01", acceptTerms: true });
+const crcId = await setAccountStatus(db, "crc@demo.equideos.test", "validated", null, "compte CRC de démonstration");
+await db.update(account).set({ roles: ["member", "crc"] }).where(eq(account.id, crcId));
+
+const actor = (p: string) => ({ db, actor: { accountId: ids[p]!, roles: ["member" as const] } });
+const today = parisYmd(new Date());
+
+// Saint-Caradec : recherche de participants, 285 € / 350 € HT, 4 participants.
+const a = await cmd.createDraft(actor("Lou_22"), { postalCode: "22600", communeInsee: "22283", deadline: addDaysYmd(today, 26), estimateCents: 9_000, description: "Livraison à l'écurie des Prés, on se répartit les sacs à l'arrivée." });
+await cmd.publish(actor("Lou_22"), a.id);
+await cmd.join(actor("Claire_M"), a.id, 6_500);
+await cmd.join(actor("Hugo.B"), a.id, 1_000);
+await cmd.join(actor("Yann_K"), a.id, 12_000);
+
+// Uzel : franco atteint, 372 € / 350 € HT, 5 participants.
+const b = await cmd.createDraft(actor("Elsa_V"), { postalCode: "22460", deadline: addDaysYmd(today, 19), estimateCents: 11_000 });
+await cmd.publish(actor("Elsa_V"), b.id);
+for (const [p, cents] of [["Nina_R", 8_200], ["Marc_P", 6_000], ["Claire_M", 7_000], ["Paul_G", 5_000]] as const) await cmd.join(actor(p), b.id, cents);
+await cmd.declarePlaced(actor("Nina_R"), b.id);
+
+// Plémet : un seul participant, 95 € HT.
+const c = await cmd.createDraft(actor("Marc_P"), { postalCode: "22210", deadline: addDaysYmd(today, 34), estimateCents: 9_500 });
+await cmd.publish(actor("Marc_P"), c.id);
+
+// Un brouillon non publié.
+await cmd.createDraft(actor("Hugo.B"), { postalCode: "22600", communeInsee: "22370", deadline: addDaysYmd(today, 20), estimateCents: 15_000 });
+
+console.log(`Démo prête : ${MEMBERS.length} membres + 1 compte CRC, 4 commandes. Mot de passe : ${PASSWORD}`);
+await client.end();
