@@ -37,6 +37,7 @@ export default function RootLayout() {
             <Stack.Screen name="legal/[doc]" options={{ title: "Conditions" }} />
             <Stack.Screen name="conditions" options={{ title: "Nos conditions évoluent", headerBackVisible: false }} />
             <Stack.Screen name="compte/fermer" options={{ title: "Fermer mon compte" }} />
+            <Stack.Screen name="decisions" options={{ title: "Décisions me concernant" }} />
             <Stack.Screen name="relais/index" options={{ title: "Trouver un relais" }} />
             <Stack.Screen name="relais/nouvelle" options={{ title: "Demander un relais" }} />
             <Stack.Screen name="relais/[id]/index" options={{ title: "Demande de relais" }} />

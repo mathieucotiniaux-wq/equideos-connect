@@ -96,6 +96,7 @@ function ProfilConnecte({ me, signOut, refresh }: { me: Me; signOut: () => Promi
         <SectionLabel>Mes données et conditions</SectionLabel>
         <Button kind="link" label="Conditions générales d'utilisation" onPress={() => router.push("/legal/cgu")} />
         <Button kind="link" label="Politique de confidentialité" onPress={() => router.push("/legal/privacy")} />
+        <Button kind="link" label="Décisions me concernant" onPress={() => router.push("/decisions")} />
         <Button kind="link" label="Télécharger mes données" busy={exporting} onPress={() => void exportData()} />
         <Button kind="link" label="Fermer mon compte" onPress={() => router.push("/compte/fermer")} />
       </Card>

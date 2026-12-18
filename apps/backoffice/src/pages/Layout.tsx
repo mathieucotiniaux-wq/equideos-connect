@@ -24,6 +24,7 @@ export function Layout() {
         <NavLink to="/relais">Relais {count(dash.data?.openContests)}</NavLink>
         <NavLink to="/depannage">Dépannage {count(dash.data?.helpQueue)}</NavLink>
         <NavLink to="/adopt-my-foal">Adopt my foal</NavLink>
+        <NavLink to="/decisions">Contestations {count(dash.data?.openModerationContests)}</NavLink>
         <NavLink to="/franco">Grille de franco</NavLink>
         <div className="side-foot">
           <p className="small">{me.pseudo}</p>

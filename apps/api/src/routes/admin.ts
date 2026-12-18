@@ -2,6 +2,8 @@ import { exportAccount } from "../services/account-export";
 import { audit } from "../services/audit";
 import { decideReviewReport, listReviewReports } from "../services/reviews";
 import { decidePostReport, listPostReports } from "../services/post-reports";
+import { decideContestation, listModeration, recordContestForMember } from "../services/moderation";
+import { adminContestBody, contestDecisionBody } from "@equideos/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { ACCOUNT_STATUSES, GROUP_ORDER_STATUSES } from "@equideos/shared";
@@ -112,6 +114,19 @@ export const adminRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }
   app.get("/review-reports", { schema: { tags, querystring: z.object({ state: z.enum(["open", "handled"]).default("open") }) } }, async (req) => ({
     items: await listReviewReports(db, { open: req.query.state === "open" }),
   }));
+  // Décisions de modération et contestations (réexamen par une autre personne que celle qui a décidé)
+  app.get("/moderation", { schema: { tags, querystring: z.object({ state: z.enum(["open", "closed", "all"]).default("open") }) } }, async (req) => ({
+    items: await listModeration(ctx(req), req.query.state),
+  }));
+  app.post("/moderation/:id/contest", { schema: { tags, params: idParam, body: adminContestBody } }, async (req) => {
+    await recordContestForMember(ctx(req), req.params.id, req.body.text, req.body.channel);
+    return { ok: true };
+  });
+  app.post("/moderation/:id/decision", { schema: { tags, params: idParam, body: contestDecisionBody } }, async (req) => {
+    await decideContestation(ctx(req), req.params.id, req.body.outcome, req.body.reason);
+    return { ok: true };
+  });
+
   app.post(
     "/review-reports/:id/decision",
     { schema: { tags, params: idParam, body: z.object({ decision: z.enum(["hide", "dismiss"]), reason }) } },

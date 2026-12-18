@@ -189,6 +189,8 @@ export function parseSlots(input: RelaySlotInput[], now: Date): { startsAt: Date
   const slots = input
     .map((s) => ({ startsAt: parisDateTime(s.date, s.start), endsAt: parisDateTime(s.date, s.end) }))
     .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+  if (slots.some((s) => s.endsAt.getTime() <= s.startsAt.getTime()))
+    throw new AppError(422, "SLOT_ORDER", "L'heure de fin doit suivre l'heure de début (un créneau ne passe pas minuit : faites-en deux).");
   const first = slots[0]!;
   if (first.startsAt.getTime() < now.getTime() + RELAY_FIRST_SLOT_MIN_HOURS * HOUR)
     throw new AppError(422, "SLOT_TOO_SOON", `Le premier créneau doit commencer au moins ${RELAY_FIRST_SLOT_MIN_HOURS} h après la publication.`);

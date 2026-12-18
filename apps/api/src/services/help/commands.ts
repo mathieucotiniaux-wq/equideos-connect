@@ -45,6 +45,8 @@ import {
 } from "./core";
 import { ensurePrivateConversation, postHelpSystemMessage } from "./conversation";
 import { purgeHelpPhotos } from "./photos";
+import { recordDecision } from "../moderation";
+import { displayWord, helpBlockedMessage } from "@equideos/shared";
 
 /** Charge l'annonce verrouillée, vérifie qu'elle est visible et que l'action est permise. */
 async function forAction(tx: Tx, c: Ctx, id: string, action: HelpAction, now: Date): Promise<{ help: HelpRow; v: HelpViewer }> {
@@ -63,11 +65,7 @@ const payloadOf = (help: HelpRow, extra: Record<string, unknown> = {}) => ({ kin
 function screen(text: string): string[] {
   const { blocked, review } = checkHelpText(text);
   if (blocked.length)
-    throw new AppError(
-      422,
-      "HELP_FORBIDDEN",
-      `Cette annonce ne peut pas être publiée : « ${blocked.join(" », « ")} » relève des produits interdits (médicaments, vermifuges, soins, animaux). En cas de doute, appelez le service client.`,
-    );
+    throw new AppError(422, "HELP_FORBIDDEN", helpBlockedMessage(blocked), { words: blocked.map(displayWord) });
   return review;
 }
 
@@ -340,11 +338,13 @@ export async function moderateHelp(c: Ctx, id: string, decision: "approve" | "re
       if (help.status !== "pending_review") throw new AppError(409, "INVALID_STATE", "Seule une annonce en attente peut être refusée.");
       await tx.update(helpPost).set({ reviewedAt: now, reviewedBy: c.actor.accountId }).where(eq(helpPost.interactionId, id));
       await closeHelp(tx, help, "removed", now, reason!);
+      await recordDecision(tx, { kind: "help_refused", subjectId: help.initiatorId, entityType: "interaction", entityId: id, interactionId: id, reason: reason!, decidedBy: c.actor.accountId, now });
       await notify(tx, [help.initiatorId], "help_moderation", { interactionId: id, payload: payloadOf(help, { decision: "refused", reason }) });
     } else {
       if (help.status !== "open") throw new AppError(409, "INVALID_STATE", "Seule une annonce ouverte peut être retirée.");
       await tx.update(helpPost).set({ reviewedAt: now, reviewedBy: c.actor.accountId }).where(eq(helpPost.interactionId, id));
       await closeHelp(tx, help, "removed", now, reason!);
+      await recordDecision(tx, { kind: "help_removed", subjectId: help.initiatorId, entityType: "interaction", entityId: id, interactionId: id, reason: reason!, decidedBy: c.actor.accountId, now });
       await notify(tx, [help.initiatorId], "help_moderation", { interactionId: id, payload: payloadOf(help, { decision: "removed", reason }) });
     }
     await helpAudit(tx, c, id, `moderation_${decision}`, before, { decision }, reason ?? null);

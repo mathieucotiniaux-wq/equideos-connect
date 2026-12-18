@@ -21,6 +21,8 @@ import {
   type GroupOrderStatus,
   allowedHelpActions,
   checkHelpText,
+  foalBlockedMessage,
+  helpBlockedMessage,
   createHelpBody,
   formatQuantity,
   helpDenyReason,
@@ -213,6 +215,16 @@ describe("Se dépanner", () => {
     retainedCount: 0,
     extended: false,
     ...over,
+  });
+
+  it("explique le refus avec le mot tel qu'on l'écrit, la raison et quoi faire", () => {
+    const m = helpBlockedMessage(checkHelpText("Médicament et seringue").blocked);
+    expect(m).toContain("« seringue », « médicament » ne peuvent pas");
+    expect(m).toContain("ordonnance");
+    expect(m).toContain("matériel d'injection");
+    expect(m).toContain("Retirez ces mots");
+    expect(helpBlockedMessage(["poney a vendre"])).toContain("n'échange pas d'animaux");
+    expect(foalBlockedMessage(checkFoalText("Jument à vendre, prix 500 €"))).toContain("« à vendre », « prix », « € »");
   });
 
   it("repère les mots bloquants et à vérifier, sans accents ni majuscules", () => {

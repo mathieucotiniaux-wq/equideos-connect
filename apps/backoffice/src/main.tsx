@@ -16,6 +16,7 @@ import { FoalsPage } from "./pages/Foals";
 import { FrancoPage } from "./pages/Franco";
 import { ReportsPage } from "./pages/Reports";
 import "./styles.css";
+import { DecisionsPage } from "./pages/Decisions";
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 10_000 } } });
 
@@ -35,6 +36,7 @@ const router = createBrowserRouter([
       { path: "depannage", element: <HelpPage /> },
       { path: "adopt-my-foal", element: <FoalsPage /> },
       { path: "franco", element: <FrancoPage /> },
+      { path: "decisions", element: <DecisionsPage /> },
     ],
   },
 ]);

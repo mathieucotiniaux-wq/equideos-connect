@@ -11,6 +11,8 @@ import {
   HELP_UNIT_LABELS,
   addDaysYmd,
   checkHelpText,
+  helpBlockedMessage,
+  helpReviewMessage,
   parisYmd,
   type HelpCategory,
   type HelpKind,
@@ -78,6 +80,8 @@ export default function NouvelleAnnonce() {
   const deadlineIso = toIso(deadline);
   const today = parisYmd(new Date());
   const words = checkHelpText(`${product} ${description}`);
+  const productBlocked = checkHelpText(product).blocked;
+  const descriptionBlocked = checkHelpText(description).blocked;
 
   const dlcError = needDlc && dlc && !dlcIso ? "Date JJ/MM/AAAA" : dlcIso && dlcIso <= today ? "Au plus tôt demain" : null;
   const deadlineError = !deadlineIso
@@ -128,7 +132,7 @@ export default function NouvelleAnnonce() {
       if (res.status === "pending_review")
         await confirmAction("Annonce envoyée au service client", "La catégorie « Autre » est vérifiée avant publication, sous 2 jours ouvrés. Vous serez prévenu.", "Compris");
       else if (res.review.length)
-        await confirmAction("Annonce publiée", `Elle contient « ${res.review.join(", ")} » : le service client la relira. Elle reste visible en attendant.`, "Compris");
+        await confirmAction("Annonce publiée", `${helpReviewMessage(res.review)} Elle reste visible en attendant.`, "Compris");
       router.replace(`/depanner/${res.id}`);
     } catch (e) {
       if (e instanceof ApiError && e.code === "HELP_DUPLICATE" && typeof e.details.existingId === "string") setExisting(e.details.existingId);
@@ -169,7 +173,7 @@ export default function NouvelleAnnonce() {
           onChangeText={setProduct}
           maxLength={80}
           placeholder={kind === "offer" ? "Floconnés, sac de 20 kg" : "Foin de prairie"}
-          error={words.blocked.length ? `« ${words.blocked.join(", ")} » : produit interdit dans l'app.` : null}
+          error={productBlocked.length ? helpBlockedMessage(productBlocked) : null}
         />
         <View style={{ flexDirection: "row", gap: space(1) }}>
           <View style={{ width: 110 }}>
@@ -192,8 +196,8 @@ export default function NouvelleAnnonce() {
             </View>
           </View>
         </View>
-        <Field label="Description (facultatif)" multiline maxLength={500} value={description} onChangeText={setDescription} placeholder={kind === "offer" ? "Sacs fermés, stockés au sec." : "Pour finir la semaine, en attendant ma livraison."} />
-        {words.review.length && !words.blocked.length ? <P small muted>Le service client relira l'annonce (« {words.review.join(", ")} »).</P> : null}
+        <Field label="Description (facultatif)" multiline maxLength={500} value={description} onChangeText={setDescription} placeholder={kind === "offer" ? "Sacs fermés, stockés au sec." : "Pour finir la semaine, en attendant ma livraison."} error={descriptionBlocked.length ? helpBlockedMessage(descriptionBlocked) : null} />
+        {words.review.length && !words.blocked.length ? <P small muted>{helpReviewMessage(words.review)}</P> : null}
         {kind === "offer" && rules ? (
           <>
             <Field

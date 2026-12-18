@@ -11,3 +11,5 @@ export * from "./help";
 export * from "./foal";
 export * from "./reviews";
 export * from "./legal";
+export * from "./moderation";
+export * from "./word-filter";

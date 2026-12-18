@@ -5,6 +5,8 @@ import { PROFILE_ACTIVITIES, acceptDocumentsBody, closeAccountBody, notification
 import { closeAccount, closureBlockers } from "../services/account-closure";
 import { exportAccount } from "../services/account-export";
 import { acceptDocuments, pendingDocuments } from "../services/legal";
+import { contestDecision, listMyDecisions } from "../services/moderation";
+import { contestBody } from "@equideos/shared";
 import { account, notification, profile } from "../db/schema";
 import type { Db } from "../db/client";
 import { AppError, unauthorized } from "../lib/errors";
@@ -131,4 +133,18 @@ export const meRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) =
       .where(and(eq(notification.accountId, actor.accountId), isNull(notification.readAt), req.body.ids ? inArray(notification.id, req.body.ids) : sql`true`));
     return { ok: true };
   });
+
+  /** Décisions de modération qui me concernent : accessible aussi à un compte suspendu, pour pouvoir contester. */
+  app.get("/me/decisions", async (req) => {
+    if (!req.auth) throw unauthorized();
+    return { items: await listMyDecisions(db, req.auth.accountId) };
+  });
+  app.post(
+    "/me/decisions/:id/contest",
+    { config: { rateLimit: { max: 10, timeWindow: "1 hour" } }, schema: { params: z.object({ id: z.uuid() }), body: contestBody } },
+    async (req) => {
+      if (!req.auth) throw unauthorized();
+      return contestDecision({ db, actor: { accountId: req.auth.accountId, roles: req.auth.roles }, requestId: req.id }, req.params.id, req.body.text);
+    },
+  );
 };

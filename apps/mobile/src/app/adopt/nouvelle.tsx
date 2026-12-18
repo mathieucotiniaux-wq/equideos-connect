@@ -16,6 +16,7 @@ import {
   FOAL_TRISTATE_LABELS,
   addDaysYmd,
   checkFoalText,
+  foalBlockedMessage,
   parisYmd,
   type FoalKind,
   type FoalSex,
@@ -234,7 +235,7 @@ export default function NouvelleAnnonceFoal() {
           onChangeText={setDescription}
           placeholder={isOrphan ? "Pouliche née samedi, mère morte au poulinage. Vigoureuse, boit bien au biberon." : "Jument calme, poulain mort-né il y a 3 jours, beaucoup de lait."}
           help="20 à 500 caractères. Pas de nom d'élevage, d'adresse ni de numéro SIRE : ils s'échangent dans la conversation privée."
-          error={sale.length ? `« ${sale.join(", ")} » : la vente est interdite dans Adopt my foal.` : null}
+          error={sale.length ? foalBlockedMessage(sale) : null}
         />
         <Field label="Code postal" keyboardType="number-pad" maxLength={5} value={postalCode} onChangeText={setPostalCode} help="Seule la commune est montrée." />
       </Card>

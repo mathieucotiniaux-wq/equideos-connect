@@ -48,6 +48,8 @@ import {
   type FoalViewer,
 } from "./core";
 import { ensurePrivateConversation, postFoalSystemMessage } from "./conversation";
+import { recordDecision } from "../moderation";
+import { displayWord, foalBlockedMessage } from "@equideos/shared";
 
 /** Charge l'annonce verrouillée, vérifie qu'elle est visible et que l'action est permise. */
 async function forAction(tx: Tx, c: Ctx, id: string, action: FoalAction, now: Date): Promise<{ foal: FoalRow; v: FoalViewer }> {
@@ -66,11 +68,7 @@ const payloadOf = (foal: FoalRow, extra: Record<string, unknown> = {}) => ({ kin
 function screen(text: string) {
   const blocked = checkFoalText(text);
   if (blocked.length)
-    throw new AppError(
-      422,
-      "FOAL_FORBIDDEN",
-      `Cette annonce ne peut pas être publiée : « ${blocked.join(" », « ")} » évoque une vente. Adopt my foal sert seulement au prêt d'une poulinière pour élever un orphelin.`,
-    );
+    throw new AppError(422, "FOAL_FORBIDDEN", foalBlockedMessage(blocked), { words: blocked.map(displayWord) });
 }
 
 function checkEventDate(kind: CreateFoalBody["kind"], eventDate: string, today: string) {
@@ -362,6 +360,7 @@ export async function removeFoal(c: Ctx, id: string, reason: string): Promise<vo
     await tx.update(foalPost).set({ removedBy: c.actor.accountId }).where(eq(foalPost.interactionId, id));
     await closeFoal(tx, foal, "removed", now, reason);
     await foalAudit(tx, c, id, "moderation_remove", { status: "open" }, { status: "removed" }, reason);
+    await recordDecision(tx, { kind: "foal_removed", subjectId: foal.initiatorId, entityType: "interaction", entityId: id, interactionId: id, reason, decidedBy: c.actor.accountId, now });
     await notify(tx, [foal.initiatorId], "foal_moderation", { interactionId: id, payload: payloadOf(foal, { decision: "removed", reason }) });
   });
 }

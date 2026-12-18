@@ -8,6 +8,7 @@ export interface Dashboard {
   openReports: number;
   openPostReports: number;
   openReviewReports: number;
+  openModerationContests: number;
   openOrders: number;
   orderingOrders: number;
   forcedClosed: number;
@@ -33,6 +34,7 @@ export function DashboardPage() {
           <Tile n={d.openPostReports} label="Annonces signalées" to="/signalements" urgent={d.openPostReports > 0} />
           <Tile n={d.openReports} label="Messages signalés" to="/signalements" urgent={d.openReports > 0} />
           <Tile n={d.openReviewReports} label="Avis signalés" to="/signalements" urgent={d.openReviewReports > 0} />
+          <Tile n={d.openModerationContests} label="Décisions contestées" to="/decisions" urgent={d.openModerationContests > 0} />
           <Tile n={d.openOrders} label="Commandes ouvertes" to="/commandes" />
           <Tile n={d.orderingOrders} label="Commandes en cours" to="/commandes?statut=ordering" />
           <Tile n={d.forcedClosed} label="Clôtures forcées" to="/commandes?statut=completed" />

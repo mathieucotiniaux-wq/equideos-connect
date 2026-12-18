@@ -83,6 +83,10 @@ export const EVENTS = {
   review_replied: { push: true, email: false },
   review_hidden: { push: false, email: true },
   crc_review_reported: { push: false, email: true },
+  // Décisions de modération : réponse à une contestation
+  message_hidden: { push: false, email: true },
+  moderation_contest_decided: { push: true, email: true },
+  crc_moderation_contested: { push: false, email: true },
 } as const;
 export type NotificationEvent = keyof typeof EVENTS;
 

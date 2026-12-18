@@ -12,6 +12,7 @@ import { AppError } from "../lib/errors";
 import { isCrc, type Actor } from "./actor";
 import { audit } from "./audit";
 import { hideMessage } from "./conversations";
+import { recordDecision } from "./moderation";
 import { loadOrder } from "./group-orders/core";
 import { notify } from "./notify";
 import { trustCounters } from "./relays/core";
@@ -48,12 +49,14 @@ export async function dashboard(db: Db) {
       (SELECT count(*)::int FROM late_cancellation WHERE voided_at IS NULL AND created_at >= now() - interval '12 months') AS late_cancellations,
       (SELECT count(*)::int FROM help_post WHERE status = 'pending_review' OR (status = 'open' AND review_words IS NOT NULL AND reviewed_at IS NULL)) AS help_queue,
       (SELECT count(*)::int FROM help_post WHERE status = 'open') AS open_helps,
-      (SELECT count(*)::int FROM foal_post WHERE status = 'open') AS open_foals`);
+      (SELECT count(*)::int FROM foal_post WHERE status = 'open') AS open_foals,
+      (SELECT count(*)::int FROM moderation_decision WHERE contested_at IS NOT NULL AND resolved_at IS NULL) AS open_moderation_contests`);
   return {
     pendingAccounts: r!.pending_accounts!,
     openReports: r!.open_reports!,
     openPostReports: r!.open_post_reports!,
     openReviewReports: r!.open_review_reports!,
+    openModerationContests: r!.open_moderation_contests!,
     openOrders: r!.open_orders!,
     orderingOrders: r!.ordering_orders!,
     forcedClosed: r!.forced_closed!,
@@ -197,6 +200,8 @@ export async function decideAccount(c: AdminCtx, id: string, status: AccountStat
       .where(eq(account.id, id));
     if (status !== "validated") await tx.update(session).set({ revokedAt: now }).where(and(eq(session.accountId, id), isNull(session.revokedAt)));
     await log(c, tx, "account", id, "set_status", { status: a.status }, { status }, reason?.trim() || null);
+    if (status === "suspended" || status === "banned" || status === "refused")
+      await recordDecision(tx, { kind: `account_${status}`, subjectId: id, entityType: "account", entityId: id, reason: reason!.trim(), decidedBy: c.actor.accountId, now });
     const event = ACCOUNT_EVENT[status];
     if (event) await notify(tx, [id], event, { payload: { reason: status === "validated" ? null : reason?.trim(), reactivated: a.status !== "pending" } });
   });

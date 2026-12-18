@@ -23,6 +23,9 @@ export interface Rendered {
 
 const day = (ymd: unknown) => (typeof ymd === "string" && /^\d{4}-\d{2}-\d{2}$/.test(ymd) ? formatShortFr(endOfParisDay(ymd)) : "");
 const motif = (r: unknown) => String(r ?? "").trim().replace(/[.\s]+$/, "");
+/** Voie de recours rappelée dans chaque décision de modération (CGU « Contester une décision »). */
+const CONTEST = `Vous pouvez contester cette décision pendant 6 mois depuis votre profil (« Décisions me concernant ») ou au ${CRC_PHONE}.`;
+const CONTEST_PHONE = `Vous pouvez contester cette décision pendant 6 mois en appelant le service client au ${CRC_PHONE}.`;
 const ROLE: Record<string, string> = { receiver: "réceptionnaire", initiator: "initiateur" };
 
 export function render(event: NotificationEvent, interactionId: string | null, c: TemplateContext): Rendered {
@@ -95,11 +98,11 @@ export function render(event: NotificationEvent, interactionId: string | null, c
         "/",
       );
     case "account_refused":
-      return t("Votre inscription n'a pas été validée", `Le service client n'a pas pu valider votre compte. Motif : ${motif(p.reason)}. Pour en parler : ${CRC_PHONE}.`, "/");
+      return t("Votre inscription n'a pas été validée", `Le service client n'a pas pu valider votre compte. Motif : ${motif(p.reason)}. ${CONTEST_PHONE}`, "/");
     case "account_suspended":
-      return t("Votre compte est suspendu", `Le service client a suspendu votre compte. Motif : ${motif(p.reason)}. Pour en parler : ${CRC_PHONE}.`, "/");
+      return t("Votre compte est suspendu", `Le service client a suspendu votre compte. Motif : ${motif(p.reason)}. ${CONTEST}`, "/decisions");
     case "account_banned":
-      return t("Votre compte est fermé", `Le service client a fermé votre compte. Motif : ${motif(p.reason)}. Pour en parler : ${CRC_PHONE}.`, "/");
+      return t("Votre compte est fermé", `Le service client a fermé votre compte. Motif : ${motif(p.reason)}. ${CONTEST_PHONE}`, "/");
     case "crc_message_reported":
       return p.service === "relay"
         ? t("[CRC] Message signalé (relais)", `Un message a été signalé dans une conversation de relais${at}.`, "/")
@@ -121,7 +124,7 @@ export function render(event: NotificationEvent, interactionId: string | null, c
     case "review_replied":
       return t("Réponse à votre avis", "Le membre à qui vous avez laissé un avis y a répondu sur son profil.", "/");
     case "review_hidden":
-      return t("Votre avis a été masqué", `Le service client a masqué un avis que vous aviez laissé. Motif : ${motif(p.reason)}. Pour en parler : ${CRC_PHONE}.`, "/");
+      return t("Votre avis a été masqué", `Le service client a masqué un avis que vous aviez laissé. Motif : ${motif(p.reason)}. ${CONTEST}`, "/decisions");
     case "crc_review_reported":
       return t("[CRC] Avis signalé", "Un membre a signalé un avis laissé sur son profil.", "/");
     case "crc_post_reported": {
@@ -237,8 +240,8 @@ function renderHelp(event: NotificationEvent, interactionId: string | null, c: T
       return p.decision === "approved"
         ? t("Annonce publiée", `Le service client a vérifié votre ${noun}${what} : elle est en ligne.`)
         : p.decision === "refused"
-        ? t("Annonce non publiée", `Le service client n'a pas publié votre ${noun}${what}. Motif : ${motif(p.reason)}. Pour en parler : ${CRC_PHONE}.`)
-        : t("Annonce retirée", `Le service client a retiré votre ${noun}${what}. Motif : ${motif(p.reason)}. Pour en parler : ${CRC_PHONE}.`);
+        ? t("Annonce non publiée", `Le service client n'a pas publié votre ${noun}${what}. Motif : ${motif(p.reason)}. ${CONTEST}`, "/decisions")
+        : t("Annonce retirée", `Le service client a retiré votre ${noun}${what}. Motif : ${motif(p.reason)}. ${CONTEST}`, "/decisions");
     case "crc_help_review":
       return p.pending
         ? t("[CRC] Annonce à vérifier", `Une ${noun} de dépannage${what}${at} (catégorie Autre) attend votre vérification avant publication.`, "/")
@@ -283,7 +286,17 @@ function renderFoal(event: NotificationEvent, interactionId: string | null, c: T
     case "foal_expired":
       return t("Annonce expirée", `Votre annonce ${label} a expiré. Vous pouvez la republier depuis la fiche.`);
     case "foal_moderation":
-      return t("Annonce retirée", `Le service client a retiré votre annonce ${label}. Motif : ${motif(p.reason)}. Pour en parler : ${CRC_PHONE}.`);
+      return t("Annonce retirée", `Le service client a retiré votre annonce ${label}. Motif : ${motif(p.reason)}. ${CONTEST}`, "/decisions");
+    case "message_hidden":
+      return t("Votre message a été masqué", `Le service client a masqué un de vos messages, à la suite d'un signalement. Motif : ${motif(p.reason)}. ${CONTEST}`, "/decisions");
+    case "moderation_contest_decided": {
+      const what = typeof p.label === "string" ? p.label.toLowerCase() : "la décision";
+      return p.outcome === "reversed"
+        ? t("Contestation acceptée", `Après réexamen, le service client annule la décision (${what}). ${motif(p.reason)}.${String(p.kind).endsWith("_removed") || p.kind === "help_refused" ? " Vous pouvez republier votre annonce." : ""}`, "/decisions")
+        : t("Contestation examinée", `Après réexamen, le service client maintient la décision (${what}). Motif : ${motif(p.reason)}. Vous pouvez aussi saisir un médiateur certifié par l'Arcom ou le juge.`, "/decisions");
+    }
+    case "crc_moderation_contested":
+      return t("[CRC] Décision contestée", `Un membre conteste une décision (${typeof p.label === "string" ? p.label.toLowerCase() : "modération"}) ${p.channel === "app" ? "depuis l'app" : "par " + (p.channel === "phone" ? "téléphone" : "e-mail")}. À réexaminer par une autre personne que celle qui a décidé.`, "/");
     default:
       return t("Équidéos Connect", "Vous avez une nouvelle notification.", "/");
   }

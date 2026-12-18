@@ -38,6 +38,9 @@ export async function exportAccount(db: Db, accountId: string) {
     messages: await rows(db, sql`
       SELECT m.created_at, cv.interaction_id, m.body FROM conversation_message m JOIN conversation cv ON cv.id = m.conversation_id
       WHERE m.author_id = ${accountId} ORDER BY m.created_at`),
+    moderationDecisions: await rows(db, sql`
+      SELECT kind, reason, decided_at, contested_at, contest_text, resolved_at, outcome, outcome_reason
+      FROM moderation_decision WHERE subject_id = ${accountId} ORDER BY decided_at`),
     reviewsWritten: await rows(db, sql`SELECT interaction_id, body, created_at, published_at FROM review WHERE author_id = ${accountId}`),
     reviewsReceived: await rows(db, sql`
       SELECT r.interaction_id, r.body, r.reply_body, coalesce(r.published_at, r.deadline_at) AS published_at FROM review r

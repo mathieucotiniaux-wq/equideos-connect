@@ -829,3 +829,41 @@ export const foalResponse = pgTable(
   },
   (t) => [check("foal_response_message_check", sql`char_length(${t.message}) BETWEEN 10 AND 500`)],
 );
+
+/* ───────────── Décisions de modération et contestations ───────────── */
+
+/**
+ * Toute décision du service client qui touche un membre (annonce retirée, message ou avis masqué, compte suspendu…).
+ * Le membre peut la contester pendant 6 mois ; une autre personne du CRC réexamine et répond avec un motif.
+ */
+export const moderationDecision = pgTable(
+  "moderation_decision",
+  {
+    id: id(),
+    kind: text("kind").notNull(),
+    subjectId: uuid("subject_id").notNull().references(() => account.id),
+    entityType: text("entity_type").notNull(),
+    entityId: uuid("entity_id").notNull(),
+    interactionId: uuid("interaction_id").references(() => interaction.id),
+    reason: text("reason").notNull(),
+    decidedBy: uuid("decided_by").references(() => account.id),
+    decidedAt: ts("decided_at").notNull(),
+    contestDeadlineAt: ts("contest_deadline_at").notNull(),
+    contestedAt: ts("contested_at"),
+    contestText: text("contest_text"),
+    contestChannel: text("contest_channel"),
+    contestRecordedBy: uuid("contest_recorded_by").references(() => account.id),
+    resolvedAt: ts("resolved_at"),
+    resolvedBy: uuid("resolved_by").references(() => account.id),
+    outcome: text("outcome"),
+    outcomeReason: text("outcome_reason"),
+  },
+  (t) => [
+    index("moderation_decision_subject_idx").on(t.subjectId),
+    index("moderation_decision_open_idx").on(t.contestedAt).where(sql`contested_at IS NOT NULL AND resolved_at IS NULL`),
+    check("moderation_channel_check", sql`${t.contestChannel} IS NULL OR ${t.contestChannel} IN ('app', 'email', 'phone')`),
+    check("moderation_outcome_check", sql`${t.outcome} IS NULL OR ${t.outcome} IN ('maintained', 'reversed')`),
+    check("moderation_contest_check", sql`(${t.contestedAt} IS NULL) = (${t.contestText} IS NULL)`),
+    check("moderation_resolved_check", sql`${t.resolvedAt} IS NULL OR (${t.contestedAt} IS NOT NULL AND ${t.outcome} IS NOT NULL)`),
+  ],
+);

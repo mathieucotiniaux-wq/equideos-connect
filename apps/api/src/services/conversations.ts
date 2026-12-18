@@ -17,6 +17,7 @@ import { actorRole, type Actor } from "./actor";
 import { audit } from "./audit";
 import { canView, loadOrder, loadViewer, type OrderRow } from "./group-orders/core";
 import { crcAccounts, notify } from "./notify";
+import { recordDecision } from "./moderation";
 
 /** Statuts où la conversation reste ouverte à l'écriture. */
 const WRITABLE: GroupOrderStatus[] = ["seeking", "franco_reached", "ordering", "completed", "delivered"];
@@ -308,6 +309,12 @@ export async function reportMessage(c: PostCtx, messageId: string, reason: strin
 
 /** Masquage par le CRC (utilisé par le back-office, et dès maintenant par la ligne de commande). */
 export async function hideMessage(tx: Tx, crcId: string | null, messageId: string, reason: string, now: Date = new Date()): Promise<void> {
+  const [m] = await tx.execute<{ author_id: string | null; interaction_id: string; hidden_at: Date | null }>(sql`
+    SELECT m.author_id, cv.interaction_id, m.hidden_at FROM conversation_message m JOIN conversation cv ON cv.id = m.conversation_id WHERE m.id = ${messageId}`);
+  if (m?.author_id && !m.hidden_at) {
+    await recordDecision(tx, { kind: "message_hidden", subjectId: m.author_id, entityType: "conversation_message", entityId: messageId, interactionId: m.interaction_id, reason, decidedBy: crcId, now });
+    await notify(tx, [m.author_id], "message_hidden", { interactionId: m.interaction_id, payload: { reason } });
+  }
   await tx
     .update(conversationMessage)
     .set({ hiddenAt: now, hiddenBy: crcId, hiddenReason: reason })

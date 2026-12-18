@@ -20,7 +20,10 @@ const at = (h: number) => new Date(T + h * HOUR);
 const c = (m: Member, now: Date) => ({ db, actor: m.actor, now });
 const slot = (h: number) => {
   const s = at(h);
-  return { date: parisYmd(s), start: parisHm(s), end: parisHm(new Date(s.getTime() + HOUR)) };
+  const start = parisHm(s);
+  const end = parisHm(new Date(s.getTime() + HOUR));
+  // Un créneau ne passe pas minuit : vers 23 h, on le cale sur 22 h - 23 h le même jour.
+  return end > start ? { date: parisYmd(s), start, end } : { date: parisYmd(s), start: "22:00", end: "23:00" };
 };
 const body = (): CreateRelayBody => ({
   postalCode: "22600",

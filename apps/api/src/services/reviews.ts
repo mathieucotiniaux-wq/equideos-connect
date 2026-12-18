@@ -11,6 +11,7 @@ import { AppError } from "../lib/errors";
 import type { Actor } from "./actor";
 import { assertCrc, type AdminCtx } from "./admin";
 import { audit } from "./audit";
+import { recordDecision } from "./moderation";
 import { crcAccounts, notify } from "./notify";
 
 const DAY = 86_400_000;
@@ -225,6 +226,9 @@ export async function decideReviewReport(c: AdminCtx, id: string, decision: "hid
       })
       .where(eq(review.id, id));
     await audit(tx, { actorId: c.actor.accountId, actorRole: "crc", entityType: "review", entityId: id, action: decision === "hide" ? "review_hidden" : "review_report_dismissed", before: null, after: null, reason, requestId: c.requestId ?? null });
-    if (decision === "hide") await notify(tx, [r.authorId], "review_hidden", { interactionId: r.interactionId, payload: { reason } });
+    if (decision === "hide") {
+      await recordDecision(tx, { kind: "review_hidden", subjectId: r.authorId, entityType: "review", entityId: id, interactionId: r.interactionId, reason, decidedBy: c.actor.accountId, now });
+      await notify(tx, [r.authorId], "review_hidden", { interactionId: r.interactionId, payload: { reason } });
+    }
   });
 }

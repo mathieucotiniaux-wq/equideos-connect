@@ -11,6 +11,7 @@ import { addHelpPhoto } from "../services/help/photos";
 import * as foals from "../services/foal/commands";
 import { postFoalMessage } from "../services/foal/conversation";
 import { writeReview } from "../services/reviews";
+import { contestDecision, listMyDecisions } from "../services/moderation";
 import sharp from "sharp";
 import { createDb } from "./client";
 import { seedReference } from "./reference";
@@ -46,6 +47,10 @@ for (const m of MEMBERS) {
 await register(db, { email: "crc@demo.equideos.test", password: PASSWORD, pseudo: "CRC_Equideos", firstName: "Service", lastName: "Client", postalCode: "22600", birthDate: "1980-01-01", acceptTerms: true });
 const crcId = await setAccountStatus(db, "crc@demo.equideos.test", "validated", null, "compte CRC de démonstration");
 await db.update(account).set({ roles: ["member", "crc"] }).where(eq(account.id, crcId));
+// Deuxième personne du CRC : une contestation est toujours réexaminée par quelqu'un d'autre que l'auteur de la décision.
+await register(db, { email: "crc2@demo.equideos.test", password: PASSWORD, pseudo: "CRC_Anne", firstName: "Anne", lastName: "Service client", postalCode: "22600", birthDate: "1982-06-01", acceptTerms: true });
+const crc2Id = await setAccountStatus(db, "crc2@demo.equideos.test", "validated", null, "compte CRC de démonstration");
+await db.update(account).set({ roles: ["member", "crc"] }).where(eq(account.id, crc2Id));
 
 const actor = (p: string) => ({ db, actor: { accountId: ids[p]!, roles: ["member" as const] } });
 const today = parisYmd(new Date());
@@ -257,9 +262,21 @@ await helps.resolveHelp({ ...actor("Lou_22"), now: hoursAgo(50) }, h7.id);
 await writeReview({ ...actor("Lou_22"), now: hoursAgo(30) }, h7.id, ids["Claire_M"]!, "Disponible tout de suite et ballots bien secs. Un vrai dépannage, merci Claire !");
 await writeReview({ ...actor("Yann_K"), now: hoursAgo(90) }, f3.id, ids["Sarah_L"]!, "Très bon suivi, Sarah donne des nouvelles du poulain chaque semaine.");
 
+// Marc est éleveur professionnel : mention « Professionnel » sur son profil et ses annonces.
+await db.execute(sql`UPDATE profile SET professional = true WHERE account_id = ${ids["Marc_P"]!}`);
+
+// Modération : Anne (CRC) a retiré une offre de Hugo ; Hugo conteste dans l'app. Le compte CRC de démo réexamine.
+const h8 = await helps.createHelp({ ...actor("Hugo.B"), now: hoursAgo(40) }, {
+  kind: "offer", category: "supplement", product: "Complément calmant, seau de 2 kg", quantity: 1, unit: "bucket", dlc: addDaysYmd(today, 90), sealed: true, urgent: false,
+  description: "Seau acheté en trop, jamais servi.", postalCode: "22600", communeInsee: "22370", acceptWarning: true,
+});
+await helps.moderateHelp({ db, actor: { accountId: crc2Id, roles: ["member", "crc"] }, now: hoursAgo(30) }, h8.id, "remove", "Un membre signale que le seau est entamé : seuls les produits fermés peuvent être proposés.");
+const [decision] = await listMyDecisions(db, ids["Hugo.B"]!);
+await contestDecision({ ...actor("Hugo.B"), now: hoursAgo(20) }, decision!.id, "Le seau est bien fermé, c'est l'étiquette qui est abîmée. Je peux envoyer une photo de l'opercule.");
+
 // Deux inscriptions en attente de validation par le CRC.
 for (const [pseudo, postalCode, firstName, lastName] of [["Julie_T", "22600", "Julie", "Tanguy"], ["Thomas_B", "56300", "Thomas", "Briand"]] as const)
   await register(db, { email: `${pseudo.toLowerCase().replace(/[^a-z0-9]/g, "")}@demo.equideos.test`, password: PASSWORD, pseudo, firstName, lastName, postalCode, birthDate: "1990-03-21", acceptTerms: true });
 
-console.log(`Démo prête : ${MEMBERS.length} membres + 1 compte CRC, 4 commandes, 5 demandes de relais, 7 annonces de dépannage, 3 annonces Adopt my foal, 4 avis. Mot de passe : ${PASSWORD}`);
+console.log(`Démo prête : ${MEMBERS.length} membres + 2 comptes CRC (crc@ et crc2@), 4 commandes, 5 demandes de relais, 8 annonces de dépannage, 3 annonces Adopt my foal, 4 avis, 1 décision contestée. Mot de passe : ${PASSWORD}`);
 await client.end();

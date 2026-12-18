@@ -366,3 +366,16 @@ export interface FoalConversationSummary {
   unread: number;
   lastMessage: { preview: string | null; system: boolean; at: string } | null;
 }
+
+export interface ModerationDecision {
+  id: string;
+  kind: string;
+  label: string;
+  reason: string;
+  decidedAt: string;
+  contestDeadlineAt: string;
+  canContest: boolean;
+  status: "decided" | "contested" | "maintained" | "reversed";
+  contest: { at: string; text: string; channel: "app" | "email" | "phone" } | null;
+  answer: { at: string; outcome: "maintained" | "reversed"; reason: string } | null;
+}
