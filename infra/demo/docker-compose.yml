@@ -9,6 +9,7 @@ name: equideos-demo
 x-app: &app
   build: { context: ../.., dockerfile: infra/demo/Dockerfile }
   image: equideos-demo
+  restart: on-failure
   environment: &env
     NODE_ENV: development
     DATABASE_URL: postgres://equideos_app:dev_app@db:5432/equideos_dev
@@ -27,7 +28,8 @@ services:
       - demo-data:/var/lib/postgresql/data
       - ../init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d equideos_dev"]
+      # Par TCP : pendant l'initialisation, Postgres tourne d'abord sur un socket local seulement, puis redémarre.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d equideos_dev"]
       interval: 3s
       retries: 40
   mailpit:
