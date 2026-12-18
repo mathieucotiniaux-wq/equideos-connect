@@ -40,7 +40,8 @@ Signalements de messages : `pnpm --filter @equideos/api cli reports`, puis `cli 
 ## Démo sur un ordinateur (sans rien installer d'autre que Docker Desktop)
 
 ```bash
-COMPOSE_BAKE=false docker compose -f infra/demo/docker-compose.yml up --build -d    # 5 à 10 min la première fois
+docker build -f infra/demo/Dockerfile -t equideos-demo .   # 5 à 10 min la première fois
+docker compose -f infra/demo/docker-compose.yml up -d
 ```
 
 Application : http://localhost:8081 · Back-office : http://localhost:5173 · Courriels : http://localhost:8025.
