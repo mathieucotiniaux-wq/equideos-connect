@@ -8,6 +8,8 @@ import { postPrivateMessage } from "../services/relays/conversation";
 import * as helps from "../services/help/commands";
 import { postHelpMessage } from "../services/help/conversation";
 import { addHelpPhoto } from "../services/help/photos";
+import * as foals from "../services/foal/commands";
+import { postFoalMessage } from "../services/foal/conversation";
 import sharp from "sharp";
 import { createDb } from "./client";
 import { seedReference } from "./reference";
@@ -16,7 +18,7 @@ import { register, setAccountStatus } from "../services/auth";
 import * as cmd from "../services/group-orders/commands";
 import { postMessage, reportMessage } from "../services/conversations";
 import { account } from "./schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 const PASSWORD = "demo-equideos";
 const MEMBERS = [
@@ -203,9 +205,46 @@ const h6a = await helps.respondHelp({ ...actor("Yann_K"), now: hoursAgo(190) }, 
 await helps.retainHelpResponse({ ...actor("Sarah_L"), now: hoursAgo(189) }, h6.id, h6a.responseId);
 await helps.resolveHelp({ ...actor("Sarah_L"), now: hoursAgo(150) }, h6.id);
 
+// Adopt my foal : éleveurs (structure « élevage »), un orphelin de la nuit avec une mise en relation proposée,
+// une poulinière à prêter, et une mise en relation faite la semaine dernière.
+for (const p of ["Claire_M", "Marc_P", "Paul_G", "Sarah_L"]) await db.execute(sql`UPDATE profile SET activities = '{breeding}' WHERE account_id = ${ids[p]!}`);
+await db.execute(sql`UPDATE profile SET activities = '{leisure}' WHERE account_id = ${ids["Lou_22"]!}`);
+const f1 = await foals.createFoal({ ...actor("Elsa_V"), now: hoursAgo(9) }, {
+  kind: "orphan", eventDate: addDaysYmd(today, -1), sex: "female", colostrum: "yes", feeding: "Biberon de lait maternisé toutes les 2 heures", vetFollowed: true,
+  size: "large", breed: "Trait breton", travel: "i_move", maxDistanceKm: 80,
+  description: "Pouliche née hier soir, la jument est morte au poulinage. Vigoureuse, elle boit bien au biberon mais il lui faut une mère.", postalCode: "22460", acceptWarning: true,
+});
+const foalPicture = (label: string) =>
+  sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900"><rect width="1200" height="900" fill="#E3F2F1"/>
+    <rect x="300" y="360" width="600" height="180" rx="20" fill="#FFFFFF" opacity="0.92"/>
+    <text x="600" y="445" font-family="Arial" font-size="48" font-weight="bold" text-anchor="middle" fill="#1E7F79">${label}</text>
+    <text x="600" y="500" font-family="Arial" font-size="30" text-anchor="middle" fill="#5B6470">Illustration de démo</text></svg>`)).png().toBuffer();
+await foals.addFoalPhoto(actor("Elsa_V"), f1.id, await foalPicture("Pouliche, 1 jour"));
+const f1a = await foals.respondFoal({ ...actor("Claire_M"), now: hoursAgo(7) }, f1.id, "Ma jument a perdu son poulain avant-hier, elle a beaucoup de lait. Je suis à Loudéac, 20 km.");
+await foals.respondFoal({ ...actor("Marc_P"), now: hoursAgo(5) }, f1.id, "J'ai une ponette déjà adoptante, mais elle est petite pour un trait. En secours si besoin.");
+await postFoalMessage({ ...actor("Elsa_V"), now: hoursAgo(4) }, f1.id, f1a.responseId, "Merci ! Votre jument a-t-elle déjà adopté ?");
+await postFoalMessage({ ...actor("Claire_M"), now: hoursAgo(3) }, f1.id, f1a.responseId, "Non, mais elle est très calme. Mon vétérinaire peut passer pour la présentation.");
+await foals.proposeFoal({ ...actor("Elsa_V"), now: hoursAgo(2) }, f1.id, f1a.responseId);
+
+await foals.createFoal({ ...actor("Paul_G"), now: hoursAgo(30) }, {
+  kind: "mare", eventDate: addDaysYmd(today, -3), lactating: true, mareAge: 11, nursedBefore: "yes", vaccinated: true, dewormed: true,
+  size: "medium", breed: "Cob normand", travel: "both", maxDistanceKm: 100,
+  description: "Poulain mort-né il y a 3 jours. Jument douce, a déjà élevé un orphelin il y a deux ans. Encore beaucoup de lait.", postalCode: "22530", acceptWarning: true,
+});
+
+const f3 = await foals.createFoal({ ...actor("Sarah_L"), now: hoursAgo(170) }, {
+  kind: "orphan", eventDate: addDaysYmd(today, -8), sex: "male", colostrum: "unknown", vetFollowed: false,
+  size: "medium", travel: "other_moves", maxDistanceKm: 60,
+  description: "Poulain de 2 jours, mère sans lait. Je ne peux pas le déplacer pour l'instant.", postalCode: "56300", acceptWarning: true,
+});
+const f3a = await foals.respondFoal({ ...actor("Yann_K"), now: hoursAgo(168) }, f3.id, "Ma jument a perdu son poulain il y a une semaine, je peux venir avec elle.");
+await foals.proposeFoal({ ...actor("Sarah_L"), now: hoursAgo(167) }, f3.id, f3a.responseId);
+await foals.acceptFoalProposal({ ...actor("Yann_K"), now: hoursAgo(166) }, f3.id);
+await postFoalMessage({ ...actor("Sarah_L"), now: hoursAgo(100) }, f3.id, f3a.responseId, "Ça y est, elle l'a accepté ce matin. Merci encore !");
+
 // Deux inscriptions en attente de validation par le CRC.
 for (const [pseudo, postalCode, firstName, lastName] of [["Julie_T", "22600", "Julie", "Tanguy"], ["Thomas_B", "56300", "Thomas", "Briand"]] as const)
   await register(db, { email: `${pseudo.toLowerCase().replace(/[^a-z0-9]/g, "")}@demo.equideos.test`, password: PASSWORD, pseudo, firstName, lastName, postalCode, birthDate: "1990-03-21", acceptTerms: true });
 
-console.log(`Démo prête : ${MEMBERS.length} membres + 1 compte CRC, 4 commandes, 5 demandes de relais, 6 annonces de dépannage. Mot de passe : ${PASSWORD}`);
+console.log(`Démo prête : ${MEMBERS.length} membres + 1 compte CRC, 4 commandes, 5 demandes de relais, 6 annonces de dépannage, 3 annonces Adopt my foal. Mot de passe : ${PASSWORD}`);
 await client.end();

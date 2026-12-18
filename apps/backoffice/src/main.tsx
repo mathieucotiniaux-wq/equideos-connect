@@ -12,6 +12,7 @@ import { OrderDetailPage } from "./pages/OrderDetail";
 import { OrdersPage } from "./pages/Orders";
 import { RelaysPage } from "./pages/Relays";
 import { HelpPage } from "./pages/Help";
+import { FoalsPage } from "./pages/Foals";
 import { ReportsPage } from "./pages/Reports";
 import "./styles.css";
 
@@ -31,6 +32,7 @@ const router = createBrowserRouter([
       { path: "commandes/:id", element: <OrderDetailPage /> },
       { path: "relais", element: <RelaysPage /> },
       { path: "depannage", element: <HelpPage /> },
+      { path: "adopt-my-foal", element: <FoalsPage /> },
     ],
   },
 ]);

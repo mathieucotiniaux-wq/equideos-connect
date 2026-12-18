@@ -41,6 +41,10 @@ export default function RootLayout() {
             <Stack.Screen name="depanner/nouvelle" options={{ title: "Nouvelle annonce" }} />
             <Stack.Screen name="depanner/[id]/index" options={{ title: "Annonce de dépannage" }} />
             <Stack.Screen name="depanner/[id]/conversation/[responseId]" options={{ title: "Conversation" }} />
+            <Stack.Screen name="adopt/index" options={{ title: "Adopt my foal" }} />
+            <Stack.Screen name="adopt/nouvelle" options={{ title: "Nouvelle annonce" }} />
+            <Stack.Screen name="adopt/[id]/index" options={{ title: "Adopt my foal" }} />
+            <Stack.Screen name="adopt/[id]/conversation/[responseId]" options={{ title: "Conversation" }} />
           </Stack>
         </AuthProvider>
       </QueryClientProvider>

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { ACTION_LABELS, dateTime, statusLabel } from "./format";
 
-export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "orange" | "green" | "red" | "blue" }) {
+export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "orange" | "green" | "red" | "blue" | "teal" }) {
   return <span className={`badge badge-${tone}`}>{children}</span>;
 }
 

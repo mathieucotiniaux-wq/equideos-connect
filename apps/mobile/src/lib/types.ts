@@ -8,6 +8,8 @@ export interface Me {
   bio: string | null;
   postalCode: string;
   radiusKm: number;
+  /** Ma structure : sport, loisir, élevage, retraite. */
+  activities: string[];
 }
 
 export interface OrderSummary {
@@ -243,6 +245,91 @@ export interface HelpConversationSummary {
   kind: HelpKind;
   product: string;
   status: HelpStatus;
+  isInitiator: boolean;
+  canWrite: boolean;
+  unread: number;
+  lastMessage: { preview: string | null; system: boolean; at: string } | null;
+}
+
+/* Adopt my foal */
+import type { FoalAction, FoalKind, FoalResponseStatus, FoalSize, FoalStatus, FoalTravel, FoalTristate } from "@equideos/shared";
+
+export interface FoalSummary {
+  id: string;
+  service: "adopt_my_foal";
+  kind: FoalKind;
+  status: FoalStatus;
+  size: FoalSize;
+  sex: string | null;
+  breed: string | null;
+  /** Âge du poulain en jours, ou jours depuis la perte pour une poulinière. */
+  days: number;
+  commune: string;
+  distanceKm: number | null;
+  deadlineAt: string;
+  hasProposal: boolean;
+  responseCount: number | null;
+  photo: { url: string } | null;
+  me: { isInitiator: boolean; response: FoalResponseStatus | null } | null;
+}
+
+export interface FoalView {
+  id: string;
+  kind: FoalKind;
+  status: FoalStatus;
+  closeNote: string | null;
+  eventDate: string;
+  days: number;
+  sex: "male" | "female" | null;
+  size: FoalSize;
+  breed: string | null;
+  colostrum: FoalTristate | null;
+  feeding: string | null;
+  vetFollowed: boolean;
+  mareAge: number | null;
+  lactating: boolean;
+  nursedBefore: FoalTristate | null;
+  vaccinated: boolean;
+  dewormed: boolean;
+  travel: FoalTravel;
+  maxDistanceKm: number;
+  description: string;
+  deadlineAt: string;
+  publishedAt: string | null;
+  matchedAt: string | null;
+  commune: string;
+  distanceKm: number | null;
+  photos: { id: string; url: string; width: number; height: number }[];
+  initiator: { pseudo: string; counters: TrustCounters; isMe: boolean };
+  me: {
+    responseId: string;
+    status: FoalResponseStatus;
+    message: string;
+    proposalDeadline: string | null;
+    conversation: { unread: number; canWrite: boolean };
+  } | null;
+  responses:
+    | {
+        id: string;
+        pseudo: string;
+        counters: TrustCounters;
+        status: FoalResponseStatus;
+        message: string;
+        createdAt: string;
+        proposalDeadline: string | null;
+        conversation: { unread: number; canWrite: boolean };
+      }[]
+    | null;
+  allowedActions: FoalAction[];
+}
+
+export interface FoalConversationSummary {
+  foalId: string;
+  responseId: string;
+  otherPseudo: string;
+  commune: string;
+  kind: FoalKind;
+  status: FoalStatus;
   isInitiator: boolean;
   canWrite: boolean;
   unread: number;

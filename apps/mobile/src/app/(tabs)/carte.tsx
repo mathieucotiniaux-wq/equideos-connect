@@ -13,7 +13,7 @@ const SERVICES = [
   { label: "Commander ensemble", color: colors.orange, active: true },
   { label: "Trouver un relais", color: colors.green, active: true },
   { label: "Se dépanner", color: colors.blue, active: true },
-  { label: "Adopt my foal", color: colors.teal, active: false },
+  { label: "Adopt my foal", color: colors.teal, active: true },
 ];
 
 /**

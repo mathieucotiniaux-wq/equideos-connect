@@ -5,7 +5,7 @@ import { Button, Card, EquideosLink, Loading, P, Screen, SectionLabel, Title } f
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { colors } from "../../lib/theme";
-import type { HelpSummary, OrderSummary, RelaySummary, TodoItem } from "../../lib/types";
+import type { FoalSummary, HelpSummary, OrderSummary, RelaySummary, TodoItem } from "../../lib/types";
 
 const TODO_LABELS: Record<TodoItem["kind"], string> = {
   declare_placed: "Passez votre commande puis déclarez-la",
@@ -40,13 +40,23 @@ export default function Accueil() {
         ? [{ id: h.id, label: `Votre réponse est retenue · ${h.product}` }]
         : [],
   );
+  const foalsNearby = useQuery({ queryKey: ["foals", "nearby", null], queryFn: () => api<{ items: FoalSummary[] }>("/v1/foals?scope=nearby") });
+  const myFoals = useQuery({ queryKey: ["foals", "mine", null], queryFn: () => api<{ items: FoalSummary[] }>("/v1/foals?scope=mine") });
+  // À faire côté Adopt my foal : une mise en relation à accepter ; des réponses à mon annonce sans proposition.
+  const foalTodo = (myFoals.data?.items ?? []).flatMap((f) =>
+    f.me?.response === "proposed" && f.status === "open"
+      ? [{ id: f.id, label: `Mise en relation proposée · ${f.commune}` }]
+      : f.me?.isInitiator && f.status === "open" && (f.responseCount ?? 0) > 0 && !f.hasProposal
+        ? [{ id: f.id, label: `Des réponses à votre annonce Adopt my foal` }]
+        : [],
+  );
   const pseudo = state.status === "signedIn" ? state.me.pseudo : "";
 
   return (
     <Screen>
       <Title>Bonjour {pseudo}</Title>
       {todo.isLoading ? <Loading /> : null}
-      {todo.data?.items.length || relayTodo.length || helpTodo.length ? (
+      {todo.data?.items.length || relayTodo.length || helpTodo.length || foalTodo.length ? (
         <Card accent={colors.orange}>
           <SectionLabel>À faire</SectionLabel>
           {todo.data?.items.map((t) => (
@@ -57,6 +67,9 @@ export default function Accueil() {
           ))}
           {helpTodo.map((t) => (
             <Button key={`help-${t.id}`} kind="link" color={colors.blue} label={t.label} onPress={() => router.push(`/depanner/${t.id}`)} />
+          ))}
+          {foalTodo.map((t) => (
+            <Button key={`foal-${t.id}`} kind="link" color={colors.teal} label={t.label} onPress={() => router.push(`/adopt/${t.id}`)} />
           ))}
         </Card>
       ) : null}
@@ -78,7 +91,14 @@ export default function Accueil() {
         action="Voir"
         onPress={() => router.push("/depanner")}
       />
-      <ServiceCard color={colors.teal} title="Adopt my foal" text="Une poulinière prêtée jusqu'au sevrage pour un poulain orphelin." count="Bientôt disponible" />
+      <ServiceCard
+        color={colors.teal}
+        title="Adopt my foal"
+        text="Une poulinière prêtée pour élever un poulain orphelin sous la mère."
+        count={foalsNearby.data ? `${foalsNearby.data.items.length} annonce${foalsNearby.data.items.length > 1 ? "s" : ""} à moins de 200 km` : ""}
+        action="Voir"
+        onPress={() => router.push("/adopt")}
+      />
 
       <View style={{ gap: 8 }}>
         <EquideosLink />

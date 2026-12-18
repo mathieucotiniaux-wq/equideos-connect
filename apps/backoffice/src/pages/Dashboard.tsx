@@ -15,6 +15,7 @@ export interface Dashboard {
   lateCancellations: number;
   helpQueue: number;
   openHelps: number;
+  openFoals: number;
 }
 
 export function DashboardPage() {
@@ -36,6 +37,7 @@ export function DashboardPage() {
           <Tile n={d.lateCancellations} label="Annulations de dernière minute (12 mois)" to="/relais?onglet=annulations" />
           <Tile n={d.helpQueue} label="Annonces de dépannage à vérifier" to="/depannage" urgent={d.helpQueue > 0} />
           <Tile n={d.openHelps} label="Annonces de dépannage ouvertes" to="/depannage?onglet=open" />
+          <Tile n={d.openFoals} label="Annonces Adopt my foal publiées" to="/adopt-my-foal" />
           <Tile n={d.members} label="Membres validés" to="/comptes?statut=validated" />
         </div>
       ) : null}

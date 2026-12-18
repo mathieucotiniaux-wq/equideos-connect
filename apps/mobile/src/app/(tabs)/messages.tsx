@@ -15,14 +15,16 @@ import { formatMessageTime } from "../../lib/time";
 import type {
   ConversationSummary,
   HelpConversationSummary,
+  FoalConversationSummary,
   RelayConversationSummary,
 } from "../../lib/types";
-import { HELP_STATUS_LABELS, RELAY_STATUS_LABELS } from "@equideos/shared";
+import { FOAL_KIND_LABELS, FOAL_STATUS_LABELS, HELP_STATUS_LABELS, RELAY_STATUS_LABELS } from "@equideos/shared";
 
 type Row =
   | { kind: "group"; at: string; c: ConversationSummary }
   | { kind: "relay"; at: string; c: RelayConversationSummary }
-  | { kind: "help"; at: string; c: HelpConversationSummary };
+  | { kind: "help"; at: string; c: HelpConversationSummary }
+  | { kind: "foal"; at: string; c: FoalConversationSummary };
 
 /** Conversations de groupe (commandes) et conversations privées (relais, dépannage), les plus récentes d'abord. */
 export default function Messages() {
@@ -43,8 +45,13 @@ export default function Messages() {
       api<{ items: HelpConversationSummary[] }>("/v1/help/conversations"),
     refetchInterval: 30_000,
   });
+  const foals = useQuery({
+    queryKey: ["foal-conversations"],
+    queryFn: () => api<{ items: FoalConversationSummary[] }>("/v1/foals/conversations"),
+    refetchInterval: 30_000,
+  });
   const rows: Row[] | undefined =
-    groups.data && relays.data && helps.data
+    groups.data && relays.data && helps.data && foals.data
       ? [
           ...groups.data.items.map((c) => ({
             kind: "group" as const,
@@ -61,15 +68,20 @@ export default function Messages() {
             at: c.lastMessage?.at ?? "",
             c,
           })),
+          ...foals.data.items.map((c) => ({
+            kind: "foal" as const,
+            at: c.lastMessage?.at ?? "",
+            c,
+          })),
         ].sort((a, b) => b.at.localeCompare(a.at))
       : undefined;
   const q = {
-    isLoading: groups.isLoading || relays.isLoading || helps.isLoading,
-    isRefetching: groups.isRefetching || relays.isRefetching || helps.isRefetching,
-    error: groups.error ?? relays.error ?? helps.error,
+    isLoading: groups.isLoading || relays.isLoading || helps.isLoading || foals.isLoading,
+    isRefetching: groups.isRefetching || relays.isRefetching || helps.isRefetching || foals.isRefetching,
+    error: groups.error ?? relays.error ?? helps.error ?? foals.error,
     data: rows ? { items: rows } : undefined,
     refetch: async () => {
-      await Promise.all([groups.refetch(), relays.refetch(), helps.refetch()]);
+      await Promise.all([groups.refetch(), relays.refetch(), helps.refetch(), foals.refetch()]);
     },
   };
   return (
@@ -123,6 +135,15 @@ export default function Messages() {
             title={`${row.c.otherPseudo} · ${row.c.product}`}
             status={`Dépannage ${row.c.commune} · ${HELP_STATUS_LABELS[row.c.status].toLowerCase()}`}
             href={`/depanner/${row.c.helpId}/conversation/${row.c.responseId}`}
+          />
+        ) : row.kind === "foal" ? (
+          <PrivateRow
+            key={row.c.responseId}
+            c={row.c}
+            color={colors.teal}
+            title={`${row.c.otherPseudo} · ${FOAL_KIND_LABELS[row.c.kind]}`}
+            status={`Adopt my foal ${row.c.commune} · ${FOAL_STATUS_LABELS[row.c.status].toLowerCase()}`}
+            href={`/adopt/${row.c.foalId}/conversation/${row.c.responseId}`}
           />
         ) : (
           <GroupRow key={row.c.orderId} c={row.c} />

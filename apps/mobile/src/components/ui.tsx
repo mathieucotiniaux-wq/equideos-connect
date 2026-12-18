@@ -7,6 +7,8 @@ import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, Te
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   EQUIDEOS_URL,
+  FOAL_RESPONSE_STATUS_LABELS,
+  FOAL_STATUS_LABELS,
   formatEuros,
   GROUP_ORDER_STATUS_LABELS,
   HELP_CLOSE_REASON_LABELS,
@@ -15,6 +17,8 @@ import {
   PARTICIPATION_STATUS_LABELS,
   RELAY_RESPONSE_STATUS_LABELS,
   RELAY_STATUS_LABELS,
+  type FoalResponseStatus,
+  type FoalStatus,
   type GroupOrderStatus,
   type HelpCloseReason,
   type HelpResponseStatus,
@@ -170,6 +174,21 @@ export function HelpStatusBadge({ status, closeReason, exchange }: { status: Hel
 
 export function HelpResponseBadge({ status }: { status: HelpResponseStatus }) {
   return <Text style={styles.partBadge}>{HELP_RESPONSE_STATUS_LABELS[status]}</Text>;
+}
+
+/** Statut d'une annonce Adopt my foal : turquoise publiée ou en relation, gris sinon. */
+export function FoalStatusBadge({ status, proposal }: { status: FoalStatus; proposal?: boolean }) {
+  const grey = status !== "open" && status !== "matched";
+  const label = status === "open" && proposal ? "Mise en relation proposée" : FOAL_STATUS_LABELS[status];
+  return (
+    <View style={[styles.badge, { backgroundColor: grey ? "#EEF0F2" : colors.tealSoft }]}>
+      <Text style={[styles.badgeText, { color: grey ? colors.muted : colors.teal }]}>{label}</Text>
+    </View>
+  );
+}
+
+export function FoalResponseBadge({ status }: { status: FoalResponseStatus }) {
+  return <Text style={styles.partBadge}>{FOAL_RESPONSE_STATUS_LABELS[status]}</Text>;
 }
 
 export function UrgentBadge() {

@@ -13,6 +13,7 @@ export const colors = {
   blue: "#2F5FC4", // Se dépanner
   blueSoft: "#E8EEFA",
   teal: "#1E7F79", // Adopt my foal
+  tealSoft: "#E3F2F1",
   danger: "#B42318",
 } as const;
 

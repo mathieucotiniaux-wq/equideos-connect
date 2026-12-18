@@ -32,10 +32,17 @@ export default function TabsLayout() {
     enabled: ready,
     refetchInterval: 60_000,
   });
+  const foalConversations = useQuery({
+    queryKey: ["foal-conversations"],
+    queryFn: () => api<{ items: { unread: number }[] }>("/v1/foals/conversations"),
+    enabled: ready,
+    refetchInterval: 60_000,
+  });
   usePushNotifications(ready);
   const unread =
     (conversations.data?.items.reduce((n, c) => n + c.unread, 0) ?? 0) + (relayConversations.data?.items.reduce((n, c) => n + c.unread, 0) ?? 0) +
-    (helpConversations.data?.items.reduce((n, c) => n + c.unread, 0) ?? 0);
+    (helpConversations.data?.items.reduce((n, c) => n + c.unread, 0) ?? 0) +
+    (foalConversations.data?.items.reduce((n, c) => n + c.unread, 0) ?? 0);
   if (state.status === "signedOut") return <Redirect href="/connexion" />;
   if (state.status === "signedIn" && state.me.status !== "validated") return <Redirect href="/attente" />;
   return (

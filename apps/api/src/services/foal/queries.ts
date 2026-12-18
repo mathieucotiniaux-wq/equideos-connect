@@ -234,13 +234,14 @@ export async function listFoalForCrc(db: Db, state: "open" | "closed", now: Date
     commune: string;
     department: string;
     pseudo: string;
+    initiator_id: string;
     published_at: Date | null;
     closed_at: Date | null;
     deadline_at: Date;
     responses: number;
   }>(sql`
     SELECT f.interaction_id AS id, f.kind, f.status, f.description, f.breed, to_char(f.event_date, 'YYYY-MM-DD') AS event_date, f.close_note,
-           c.name AS commune, c.department, pr.pseudo, i.published_at, i.closed_at, i.deadline_at,
+           c.name AS commune, c.department, pr.pseudo, i.initiator_id, i.published_at, i.closed_at, i.deadline_at,
            (SELECT count(*)::int FROM participation pa WHERE pa.interaction_id = i.id) AS responses
     FROM foal_post f JOIN interaction i ON i.id = f.interaction_id
     JOIN commune c ON c.insee = i.commune_insee JOIN profile pr ON pr.account_id = i.initiator_id
@@ -258,7 +259,7 @@ export async function listFoalForCrc(db: Db, state: "open" | "closed", now: Date
       days: daysSince(r.event_date, now),
       closeNote: r.close_note,
       commune: `${r.commune} (${r.department})`,
-      pseudo: r.pseudo,
+      initiator: { id: r.initiator_id, pseudo: r.pseudo },
       publishedAt: r.published_at ? new Date(r.published_at).toISOString() : null,
       closedAt: r.closed_at ? new Date(r.closed_at).toISOString() : null,
       deadlineAt: new Date(r.deadline_at).toISOString(),

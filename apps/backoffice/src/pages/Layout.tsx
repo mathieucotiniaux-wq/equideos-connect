@@ -23,6 +23,7 @@ export function Layout() {
         <NavLink to="/commandes">Commandes groupées</NavLink>
         <NavLink to="/relais">Relais {count(dash.data?.openContests)}</NavLink>
         <NavLink to="/depannage">Dépannage {count(dash.data?.helpQueue)}</NavLink>
+        <NavLink to="/adopt-my-foal">Adopt my foal</NavLink>
         <div className="side-foot">
           <p className="small">{me.pseudo}</p>
           <button className="btn btn-ghost" onClick={() => void signOut()}>

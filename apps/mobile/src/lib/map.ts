@@ -2,7 +2,7 @@
  * Fond de carte : Plan IGN v2 en tuiles raster de la Géoplateforme (service public, sans clé ni compte).
  * Le même style sert sur le web (maplibre-gl) et sur mobile (MapLibre natif).
  */
-import type { HelpSummary, OrderSummary, RelaySummary } from "./types";
+import type { FoalSummary, HelpSummary, OrderSummary, RelaySummary } from "./types";
 import { colors } from "./theme";
 
 export const IGN_ATTRIBUTION = "© IGN – Géoplateforme";
@@ -43,9 +43,9 @@ export interface MapGroup {
   items: MapItem[];
 }
 
-export type MapItem = (OrderSummary & { service: "group_order" }) | RelaySummary | HelpSummary;
+export type MapItem = (OrderSummary & { service: "group_order" }) | RelaySummary | HelpSummary | FoalSummary;
 
-const SERVICE_COLORS = { group_order: colors.orange, relay: colors.green, help: colors.blue } as const;
+const SERVICE_COLORS = { group_order: colors.orange, relay: colors.green, help: colors.blue, adopt_my_foal: colors.teal } as const;
 
 /** Apparence d'un repère : la couleur du service ; si plusieurs services se partagent la commune, fond blanc et bord bicolore. */
 export function markerLook(g: MapGroup): { background: string; text: string; ring: [string, string] | null } {
@@ -58,11 +58,12 @@ export function markerLook(g: MapGroup): { background: string; text: string; rin
 /** « Saint-Caradec (22) : 2 commandes groupées, 1 demande de relais, 1 annonce de dépannage » */
 export function markerLabel(g: MapGroup): string {
   const n = (s: MapItem["service"]) => g.items.filter((i) => i.service === s).length;
-  const [orders, relays, helps] = [n("group_order"), n("relay"), n("help")];
+  const [orders, relays, helps, foals] = [n("group_order"), n("relay"), n("help"), n("adopt_my_foal")];
   const parts = [
     orders ? `${orders} commande${orders > 1 ? "s" : ""} groupée${orders > 1 ? "s" : ""}` : "",
     relays ? `${relays} demande${relays > 1 ? "s" : ""} de relais` : "",
     helps ? `${helps} annonce${helps > 1 ? "s" : ""} de dépannage` : "",
+    foals ? `${foals} annonce${foals > 1 ? "s" : ""} Adopt my foal` : "",
   ].filter(Boolean);
   return `${g.commune} : ${parts.join(", ")}`;
 }
