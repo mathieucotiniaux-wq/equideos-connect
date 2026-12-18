@@ -2,16 +2,16 @@ import argon2 from "argon2";
 import { createHash, randomBytes } from "node:crypto";
 import { encrypt } from "../lib/crypto";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
-import { parisYmd, type AccountRole, type AccountStatus, type RegisterBody } from "@equideos/shared";
-import { account, consent, privateIdentity, profile, session } from "../db/schema";
+import { LEGAL_VERSIONS, parisYmd, type AccountRole, type AccountStatus, type RegisterBody } from "@equideos/shared";
+import { account, connectionLog, consent, privateIdentity, profile, session } from "../db/schema";
 import type { Db } from "../db/client";
 import { config } from "../lib/config";
 import { AppError } from "../lib/errors";
 import { audit } from "./audit";
 import { findCommuneByPostalCode } from "./zones";
 
-/** Versions des documents acceptés à l'inscription (textes juridiques à rédiger). */
-export const DOCUMENT_VERSIONS = { cgu: "2026-12-draft", privacy: "2026-12-draft", charter: "2026-12-draft", disclaimer: "2026-12-draft" };
+/** Versions des textes juridiques acceptés à l'inscription (packages/shared/src/legal.ts). */
+export const DOCUMENT_VERSIONS = LEGAL_VERSIONS;
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
@@ -35,7 +35,7 @@ export async function register(db: Db, body: RegisterBody, now: Date = new Date(
       .values({ email: body.email, passwordHash, adultDeclared: true, newsletter: body.newsletter ?? false })
       .returning({ id: account.id });
     const id = a!.id;
-    await tx.insert(profile).values({ accountId: id, pseudo: body.pseudo, postalCode: body.postalCode, communeInsee: commune.insee, lat: commune.lat, lon: commune.lon });
+    await tx.insert(profile).values({ accountId: id, pseudo: body.pseudo, professional: body.professional ?? false, postalCode: body.postalCode, communeInsee: commune.insee, lat: commune.lat, lon: commune.lon });
     await tx.insert(privateIdentity).values({
       accountId: id,
       firstName: body.firstName,
@@ -60,7 +60,13 @@ function isAdult(birth: string, now: Date): boolean {
 
 const LOGIN_ALLOWED: AccountStatus[] = ["pending", "validated", "suspended"];
 
-export async function login(db: Db, email: string, password: string, deviceLabel?: string): Promise<{ token: string; status: AccountStatus }> {
+export async function login(
+  db: Db,
+  email: string,
+  password: string,
+  deviceLabel?: string,
+  meta: { ip?: string; userAgent?: string } = {},
+): Promise<{ token: string; status: AccountStatus }> {
   const [a] = await db.select().from(account).where(eq(account.email, email.toLowerCase()));
   const ok = a ? await argon2.verify(a.passwordHash, password) : await argon2.verify(DUMMY_HASH, password).then(() => false);
   if (!a || !ok || !LOGIN_ALLOWED.includes(a.status)) throw new AppError(401, "INVALID_CREDENTIALS", "E-mail ou mot de passe incorrect.");
@@ -72,6 +78,8 @@ export async function login(db: Db, email: string, password: string, deviceLabel
     expiresAt: new Date(Date.now() + config.sessionIdleDays * 86_400_000),
   });
   await db.update(account).set({ lastActiveAt: new Date() }).where(eq(account.id, a.id));
+  // Donnée technique de connexion gardée 1 an (obligation des hébergeurs, politique de confidentialité).
+  await db.insert(connectionLog).values({ accountId: a.id, ip: meta.ip ?? null, userAgent: meta.userAgent?.slice(0, 300) ?? null });
   return { token, status: a.status };
 }
 

@@ -74,6 +74,7 @@ export default function FicheRelais() {
               {r.initiator.pseudo}
             </Text>
           ) : null}
+          {!r.initiator.isMe && r.initiator.professional ? " · Professionnel" : ""}
           {r.distanceKm !== null && !r.initiator.isMe ? ` · à ${r.distanceKm} km` : ""}
         </P>
         <View style={{ flexDirection: "row", gap: 8, alignItems: "center", flexWrap: "wrap" }}>

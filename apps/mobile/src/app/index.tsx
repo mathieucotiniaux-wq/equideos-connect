@@ -13,5 +13,6 @@ export default function Index() {
     );
   if (state.status === "signedOut") return <Redirect href="/connexion" />;
   if (state.me.status !== "validated") return <Redirect href="/attente" />;
+  if (state.me.pendingDocuments?.length) return <Redirect href="/conditions" />;
   return <Redirect href="/(tabs)" />;
 }

@@ -1,3 +1,5 @@
+import { exportAccount } from "../services/account-export";
+import { audit } from "../services/audit";
 import { decideReviewReport, listReviewReports } from "../services/reviews";
 import { decidePostReport, listPostReports } from "../services/post-reports";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
@@ -60,6 +62,15 @@ export const adminRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }
       return { ...a, allowedDecisions: allowedAccountDecisions(a.status) };
     },
   );
+
+  /** Export RGPD d'un compte (demande d'accès faite au service client) : motif obligatoire, tracé au journal. */
+  app.get("/accounts/:id/export", { schema: { tags, params: idParam, querystring: z.object({ reason }) } }, async (req, reply) => {
+    const c = ctx(req);
+    assertCrc(c.actor);
+    await audit(db, { actorId: c.actor.accountId, actorRole: "crc", entityType: "account", entityId: req.params.id, action: "account_exported", reason: req.query.reason, requestId: req.id });
+    reply.header("content-disposition", 'attachment; filename="export-compte.json"');
+    return exportAccount(db, req.params.id);
+  });
 
   app.post(
     "/accounts/:id/customer",

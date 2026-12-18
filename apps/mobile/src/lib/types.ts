@@ -10,6 +10,10 @@ export interface Me {
   radiusKm: number;
   /** Ma structure : sport, loisir, élevage, retraite. */
   activities: string[];
+  /** Agit pour son activité professionnelle : mention « Professionnel ». */
+  professional?: boolean;
+  /** Textes juridiques dont la nouvelle version reste à accepter. */
+  pendingDocuments?: ("cgu" | "privacy")[];
 }
 
 export interface OrderSummary {
@@ -117,7 +121,7 @@ export interface RelayView {
   firstSlotAt: string;
   endsAt: string;
   urgent: boolean;
-  initiator: { pseudo: string; counters: TrustCounters; isMe: boolean };
+  initiator: { pseudo: string; professional?: boolean; counters: TrustCounters; isMe: boolean };
   confirmDeadlineAt: string | null;
   cancelReason: string | null;
   doneAt: string | null;
@@ -164,6 +168,7 @@ export interface PublicProfile {
   commune: string;
   memberSince: string;
   isMe: boolean;
+  professional?: boolean;
   counters: TrustCounters;
   reviews: PublicReview[];
 }
@@ -175,6 +180,7 @@ export interface PublicReview {
   serviceLabel: string;
   author: string;
   body: string;
+  exchangedAt: string;
   publishedAt: string;
   reply: { body: string; at: string } | null;
   canReply: boolean;
@@ -238,7 +244,7 @@ export interface HelpView {
   distanceKm: number | null;
   exchangeInProgress: boolean;
   photos: { id: string; url: string; width: number; height: number }[];
-  initiator: { pseudo: string; counters: TrustCounters; isMe: boolean };
+  initiator: { pseudo: string; professional?: boolean; counters: TrustCounters; isMe: boolean };
   underReview: boolean;
   me: {
     responseId: string;
@@ -325,7 +331,7 @@ export interface FoalView {
   commune: string;
   distanceKm: number | null;
   photos: { id: string; url: string; width: number; height: number }[];
-  initiator: { pseudo: string; counters: TrustCounters; isMe: boolean };
+  initiator: { pseudo: string; professional?: boolean; counters: TrustCounters; isMe: boolean };
   me: {
     responseId: string;
     status: FoalResponseStatus;

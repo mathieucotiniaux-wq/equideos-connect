@@ -96,8 +96,9 @@ export async function listAccounts(db: Db, opts: { status?: AccountStatus; q?: s
     created_at: Date;
     validated_at: Date | null;
     last_active_at: Date | null;
+    professional: boolean;
   }>(sql`
-    SELECT a.id, a.email, p.pseudo, a.status, a.roles, c.name, c.department, p.postal_code, a.created_at, a.validated_at, a.last_active_at
+    SELECT a.id, a.email, p.pseudo, a.status, a.roles, c.name, c.department, p.postal_code, a.created_at, a.validated_at, a.last_active_at, p.professional
     FROM account a JOIN profile p ON p.account_id = a.id JOIN commune c ON c.insee = p.commune_insee
     WHERE ${opts.status ? sql`a.status = ${opts.status}` : sql`true`}
       ${opts.id ? sql`AND a.id = ${opts.id}` : sql``}
@@ -115,6 +116,7 @@ export async function listAccounts(db: Db, opts: { status?: AccountStatus; q?: s
     createdAt: new Date(r.created_at).toISOString(),
     validatedAt: r.validated_at ? new Date(r.validated_at).toISOString() : null,
     lastActiveAt: r.last_active_at ? new Date(r.last_active_at).toISOString() : null,
+    professional: r.professional,
   }));
 }
 

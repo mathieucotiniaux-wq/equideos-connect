@@ -17,6 +17,7 @@ export interface AccountRow {
   createdAt: string;
   validatedAt: string | null;
   lastActiveAt: string | null;
+  professional?: boolean;
 }
 
 const TABS: [AccountStatus | "", string][] = [

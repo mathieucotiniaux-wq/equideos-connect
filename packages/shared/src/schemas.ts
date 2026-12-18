@@ -49,6 +49,8 @@ export const registerBody = z.object({
   customerNumber: customerNumberSchema.optional(),
   acceptTerms: z.literal(true),
   newsletter: z.boolean().optional(),
+  /** Agit pour son activité professionnelle (éleveur, pension…) : mention « Professionnel » visible des membres. */
+  professional: z.boolean().optional(),
 });
 export type RegisterBody = z.infer<typeof registerBody>;
 

@@ -29,6 +29,7 @@ export default function Membre() {
       <P muted>
         {p.commune} · membre depuis {month.format(new Date(`${p.memberSince}-01T12:00:00Z`))}
       </P>
+      {p.professional ? <P small>Professionnel : ce membre agit pour son activité (élevage, pension…).</P> : null}
       {p.bio ? (
         <Card>
           <P>{p.bio}</P>

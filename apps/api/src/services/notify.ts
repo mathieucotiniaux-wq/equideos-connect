@@ -36,6 +36,7 @@ export const EVENTS = {
   account_refused: { push: false, email: true },
   account_suspended: { push: false, email: true },
   account_banned: { push: false, email: true },
+  account_inactive_warning: { push: false, email: true },
   // Trouver un relais
   relay_urgent_nearby: { push: false, email: false }, // alerte de proximité : seulement si le membre l'active
   relay_message: { push: true, email: false },

@@ -123,6 +123,8 @@ export const profile = pgTable(
     radiusKm: integer("radius_km").notNull().default(30),
     /** Ma structure : sport, loisir, élevage, retraite (alertes « Poulain orphelin » aux éleveurs). */
     activities: text("activities").array().notNull().default(sql`'{}'::text[]`),
+    /** Agit pour son activité professionnelle (éleveur, pension…) : mention « Professionnel » visible des membres. */
+    professional: boolean("professional").notNull().default(false),
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },
   (t) => [
@@ -155,6 +157,36 @@ export const session = pgTable(
     revokedAt: ts("revoked_at"),
   },
   (t) => [index("session_account_idx").on(t.accountId)],
+);
+
+/**
+ * Archive légale à accès restreint après la fermeture d'un compte (décret n° 2021-1362) :
+ * identité 5 ans, coordonnées 1 an. Les champs sont vidés à leur échéance par le job de conservation.
+ */
+export const legalArchive = pgTable("legal_archive", {
+  accountId: uuid("account_id").primaryKey().references(() => account.id),
+  closedAt: ts("closed_at").notNull(),
+  closedBy: text("closed_by").notNull(),
+  lastName: text("last_name"),
+  firstName: text("first_name"),
+  identityPurgeAt: ts("identity_purge_at").notNull(),
+  email: text("email"),
+  phone: text("phone"),
+  pseudo: text("pseudo"),
+  contactPurgeAt: ts("contact_purge_at").notNull(),
+});
+
+/** Données techniques de connexion, gardées 1 an (obligation des hébergeurs). */
+export const connectionLog = pgTable(
+  "connection_log",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    accountId: uuid("account_id").notNull().references(() => account.id),
+    at: ts("at").notNull().defaultNow(),
+    ip: text("ip"),
+    userAgent: text("user_agent"),
+  },
+  (t) => [index("connection_log_at_idx").on(t.at), index("connection_log_account_idx").on(t.accountId)],
 );
 
 export const consent = pgTable("consent", {
@@ -250,6 +282,8 @@ export const interaction = pgTable(
     createdAt: createdAt(),
     publishedAt: ts("published_at"),
     closedAt: ts("closed_at"),
+    /** Textes effacés 12 mois après la clôture (politique de confidentialité). */
+    textPurgedAt: ts("text_purged_at"),
     archivedAt: ts("archived_at"),
     version: integer("version").notNull().default(1),
   },
@@ -457,6 +491,8 @@ export const conversationMessage = pgTable(
     hiddenAt: ts("hidden_at"),
     hiddenBy: uuid("hidden_by").references(() => account.id),
     hiddenReason: text("hidden_reason"),
+    /** Texte effacé 12 mois après la fin de l'échange (politique de confidentialité). */
+    purgedAt: ts("purged_at"),
   },
   (t) => [
     index("conversation_message_conv_idx").on(t.conversationId, t.seq),

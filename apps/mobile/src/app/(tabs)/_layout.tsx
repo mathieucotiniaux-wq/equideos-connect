@@ -45,6 +45,7 @@ export default function TabsLayout() {
     (foalConversations.data?.items.reduce((n, c) => n + c.unread, 0) ?? 0);
   if (state.status === "signedOut") return <Redirect href="/connexion" />;
   if (state.status === "signedIn" && state.me.status !== "validated") return <Redirect href="/attente" />;
+  if (state.status === "signedIn" && state.me.pendingDocuments?.length) return <Redirect href="/conditions" />;
   return (
     <Tabs
       screenOptions={{

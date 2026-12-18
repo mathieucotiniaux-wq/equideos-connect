@@ -30,8 +30,8 @@ export async function getHelpView(db: Db, actor: Actor, id: string, now: Date = 
   if (!help) throw helpNotFound();
   const v = await loadHelpViewer(db, help, actor);
   if (!canViewHelp(help, v, now)) throw helpNotFound();
-  const [geo] = await db.execute<{ commune: string; department: string; distance_m: number | null; pseudo: string }>(sql`
-    SELECT c.name AS commune, c.department, ST_Distance(p.approx_point, i.approx_point) AS distance_m, ip.pseudo
+  const [geo] = await db.execute<{ commune: string; department: string; distance_m: number | null; pseudo: string; professional: boolean }>(sql`
+    SELECT c.name AS commune, c.department, ST_Distance(p.approx_point, i.approx_point) AS distance_m, ip.pseudo, ip.professional
     FROM interaction i JOIN commune c ON c.insee = i.commune_insee
     JOIN profile ip ON ip.account_id = i.initiator_id
     LEFT JOIN profile p ON p.account_id = ${actor.accountId}
@@ -81,7 +81,7 @@ export async function getHelpView(db: Db, actor: Actor, id: string, now: Date = 
     exchangeInProgress: help.status === "open" && retainedCount > 0,
     /** Offre seulement ; effacées à la fermeture. */
     photos: help.kind === "offer" && help.status !== "closed" ? await photoLinks(db, id, now) : [],
-    initiator: { pseudo: geo?.pseudo ?? "Membre", counters: counters.get(help.initiatorId)!, isMe: v.isInitiator },
+    initiator: { pseudo: geo?.pseudo ?? "Membre", professional: geo?.professional ?? false, counters: counters.get(help.initiatorId)!, isMe: v.isInitiator },
     /** Pour l'initiateur : l'annonce attend une vérification du service client (mots à vérifier). */
     underReview: v.isInitiator && (help.status === "pending_review" || (!!help.reviewWords?.length && !help.reviewedAt)),
     me: v.my

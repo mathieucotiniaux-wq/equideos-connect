@@ -108,6 +108,10 @@ export function render(event: NotificationEvent, interactionId: string | null, c
         : p.service === "adopt_my_foal"
         ? t("[CRC] Message signalé (Adopt my foal)", `Un message a été signalé dans une conversation Adopt my foal${at}.`, "/")
         : t(`[CRC] Message signalé ${c.ecCode}`, `Un message a été signalé dans la conversation de la commande groupée${at}.`, "/");
+    case "account_inactive_warning": {
+      const on = typeof p.closeOn === "string" ? ` le ${formatShortFr(new Date(p.closeOn))}` : " dans 30 jours";
+      return t("Votre compte va être fermé", `Vous ne vous êtes pas connecté depuis bientôt 3 ans. Sans connexion de votre part, votre compte sera fermé${on} et vos données effacées, comme prévu par notre politique de confidentialité. Pour le garder, il suffit de vous connecter.`, "/");
+    }
     case "review_received": {
       const until = typeof p.deadline === "string" ? ` avant le ${formatShortFr(new Date(p.deadline))}` : "";
       return t("Un membre vous a laissé un avis", `Laissez le vôtre${until} : les deux avis seront publiés ensemble. Sinon, le sien sera publié à cette date.`, "/avis");

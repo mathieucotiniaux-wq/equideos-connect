@@ -20,7 +20,7 @@ export const authRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
     "/auth/login",
     { ...strict, schema: { tags: ["Compte"], body: loginBody.extend({ deviceLabel: z.string().max(80).optional(), useCookie: z.boolean().optional() }) } },
     async (req, reply) => {
-      const { token, status } = await login(db, req.body.email, req.body.password, req.body.deviceLabel);
+      const { token, status } = await login(db, req.body.email, req.body.password, req.body.deviceLabel, { ip: req.ip, userAgent: req.headers["user-agent"] });
       if (req.body.useCookie) {
         reply.setCookie(SESSION_COOKIE, token, { httpOnly: true, secure: config.cookieSecure, sameSite: "lax", path: "/", maxAge: config.sessionIdleDays * 86_400 });
         return { status };

@@ -124,6 +124,7 @@ export default function FicheDepannage() {
               {h.initiator.pseudo}
             </Text>
           ) : null}
+          {!h.initiator.isMe && h.initiator.professional ? " · Professionnel" : ""}
         </P>
         {!h.initiator.isMe ? <TrustLine c={h.initiator.counters} /> : null}
       </View>

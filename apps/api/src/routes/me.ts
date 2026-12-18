@@ -1,11 +1,14 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
-import { PROFILE_ACTIVITIES, notificationPreferencesBody, postalCodeSchema } from "@equideos/shared";
+import { PROFILE_ACTIVITIES, acceptDocumentsBody, closeAccountBody, notificationPreferencesBody, postalCodeSchema } from "@equideos/shared";
+import { closeAccount, closureBlockers } from "../services/account-closure";
+import { exportAccount } from "../services/account-export";
+import { acceptDocuments, pendingDocuments } from "../services/legal";
 import { account, notification, profile } from "../db/schema";
 import type { Db } from "../db/client";
 import { AppError, unauthorized } from "../lib/errors";
-import { requireMember } from "../plugins/auth";
+import { SESSION_COOKIE, requireMember } from "../plugins/auth";
 import { setPushToken } from "../services/auth";
 import { listMine, todo } from "../services/group-orders/queries";
 import { findCommuneByPostalCode } from "../services/zones";
@@ -16,11 +19,37 @@ export const meRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) =
   app.get("/me", { schema: { tags: ["Compte"] } }, async (req) => {
     if (!req.auth) throw unauthorized();
     const [row] = await db
-      .select({ email: account.email, status: account.status, roles: account.roles, pseudo: profile.pseudo, bio: profile.bio, postalCode: profile.postalCode, radiusKm: profile.radiusKm, activities: profile.activities })
+      .select({ email: account.email, status: account.status, roles: account.roles, pseudo: profile.pseudo, bio: profile.bio, postalCode: profile.postalCode, radiusKm: profile.radiusKm, activities: profile.activities, professional: profile.professional })
       .from(account)
       .innerJoin(profile, eq(profile.accountId, account.id))
       .where(eq(account.id, req.auth.accountId));
-    return row;
+    // Textes juridiques dont la version en vigueur n'est pas encore acceptée : l'app demande l'accord.
+    return { ...row, pendingDocuments: await pendingDocuments(db, req.auth.accountId) };
+  });
+
+  app.post("/me/consents", { schema: { tags: ["Compte"], body: acceptDocumentsBody } }, async (req) => {
+    if (!req.auth) throw unauthorized();
+    await acceptDocuments(db, req.auth.accountId, req.body.documents);
+    return { pendingDocuments: await pendingDocuments(db, req.auth.accountId) };
+  });
+
+  /** Engagements à terminer avant de pouvoir fermer son compte. */
+  app.get("/me/closure", { schema: { tags: ["Compte"] } }, async (req) => {
+    if (!req.auth) throw unauthorized();
+    return { blockers: await closureBlockers(db, req.auth.accountId) };
+  });
+  app.post("/me/close", { config: { rateLimit: { max: 5, timeWindow: "1 hour" } }, schema: { tags: ["Compte"], body: closeAccountBody } }, async (req, reply) => {
+    if (!req.auth) throw unauthorized();
+    await closeAccount({ db, actor: { accountId: req.auth.accountId, roles: req.auth.roles } }, req.body.password);
+    reply.clearCookie(SESSION_COOKIE, { path: "/" });
+    return { ok: true };
+  });
+
+  /** Droit d'accès et de portabilité : toutes mes données en JSON. */
+  app.get("/me/export", { config: { rateLimit: { max: 5, timeWindow: "1 hour" } }, schema: { tags: ["Compte"] } }, async (req, reply) => {
+    if (!req.auth) throw unauthorized();
+    reply.header("content-disposition", 'attachment; filename="mes-donnees-equideos-connect.json"');
+    return exportAccount(db, req.auth.accountId);
   });
 
   app.patch(
@@ -28,6 +57,8 @@ export const meRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) =
     { schema: { tags: ["Compte"], body: z.object({ bio: z.string().trim().max(500).optional(), postalCode: postalCodeSchema.optional(), radiusKm: z.number().int().min(5).max(100).optional(),
           /** Ma structure : sport, loisir, élevage, retraite. */
           activities: z.array(z.enum(PROFILE_ACTIVITIES)).max(4).optional(),
+          /** Agit pour son activité professionnelle : mention « Professionnel ». */
+          professional: z.boolean().optional(),
         }),
       },
     },
@@ -37,6 +68,7 @@ export const meRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) =
       if (req.body.bio !== undefined) patch.bio = req.body.bio || null;
       if (req.body.radiusKm !== undefined) patch.radiusKm = req.body.radiusKm;
       if (req.body.activities !== undefined) patch.activities = [...new Set(req.body.activities)];
+      if (req.body.professional !== undefined) patch.professional = req.body.professional;
       if (req.body.postalCode !== undefined) {
         const c = await findCommuneByPostalCode(db, req.body.postalCode);
         if (!c) throw new AppError(422, "COMMUNE_NOT_FOUND", "Code postal inconnu.");

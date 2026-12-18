@@ -11,6 +11,7 @@ export default function Inscription() {
   const [communes, setCommunes] = useState<{ insee: string; name: string }[]>([]);
   const [communeInsee, setCommuneInsee] = useState<string | null>(null);
   const [acceptTerms, setAcceptTerms] = useState(false);
+  const [professional, setProfessional] = useState(false);
   const [newsletter, setNewsletter] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -44,7 +45,7 @@ export default function Inscription() {
           lastName: form.lastName,
           phone: form.phone.trim() || undefined,
           customerNumber: form.customerNumber.trim() || undefined,
-          pseudo: form.pseudo, email: form.email.trim(), password: form.password, birthDate: birthIso, postalCode: form.postalCode, communeInsee: communeInsee ?? undefined, acceptTerms, newsletter },
+          pseudo: form.pseudo, email: form.email.trim(), password: form.password, birthDate: birthIso, postalCode: form.postalCode, communeInsee: communeInsee ?? undefined, acceptTerms, newsletter, professional },
       });
       router.replace("/connexion");
     } catch (e) {
@@ -83,7 +84,12 @@ export default function Inscription() {
         ) : null}
         <Field label="Téléphone (facultatif)" keyboardType="phone-pad" autoComplete="tel" value={form.phone} onChangeText={set("phone")} help="Seul le service client peut vous appeler, par exemple pour valider votre compte." />
         <Field label="N° client Équidéos (facultatif)" autoCapitalize="characters" value={form.customerNumber} onChangeText={set("customerNumber")} help="Inutile pour profiter des services : il aide seulement le service client à vous reconnaître." />
-        <Toggle label="J'accepte les conditions d'utilisation et la charte de bonne conduite" value={acceptTerms} onChange={setAcceptTerms} />
+        <Toggle label="J'agis pour mon activité professionnelle (éleveur, pension, centre équestre…)" value={professional} onChange={setProfessional} />
+        <Toggle label="J'accepte les conditions générales d'utilisation et la politique de confidentialité" value={acceptTerms} onChange={setAcceptTerms} />
+        <View style={{ flexDirection: "row", gap: 16, flexWrap: "wrap" }}>
+          <Text accessibilityRole="link" style={{ color: colors.orangeText, textDecorationLine: "underline" }} onPress={() => router.push("/legal/cgu")}>Lire les CGU</Text>
+          <Text accessibilityRole="link" style={{ color: colors.orangeText, textDecorationLine: "underline" }} onPress={() => router.push("/legal/privacy")}>Lire la politique de confidentialité</Text>
+        </View>
         <Toggle label="Recevoir les actualités d'Équidéos (facultatif)" value={newsletter} onChange={setNewsletter} />
         {error ? <ErrorText>{error}</ErrorText> : null}
         <Button label="Créer mon compte" onPress={submit} busy={busy} disabled={!acceptTerms || !birthIso || !communeInsee || !form.firstName.trim() || !form.lastName.trim()} />

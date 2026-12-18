@@ -37,8 +37,8 @@ export async function getRelayView(db: Db, actor: Actor, id: string, now: Date =
   const v = await loadRelayViewer(db, relay, actor);
   if (!canViewRelay(relay, v, now)) throw relayNotFound();
   const slots = await activeSlots(db, id);
-  const [geo] = await db.execute<{ commune: string; department: string; distance_m: number | null; pseudo: string }>(sql`
-    SELECT c.name AS commune, c.department, ST_Distance(p.approx_point, i.approx_point) AS distance_m, ip.pseudo
+  const [geo] = await db.execute<{ commune: string; department: string; distance_m: number | null; pseudo: string; professional: boolean }>(sql`
+    SELECT c.name AS commune, c.department, ST_Distance(p.approx_point, i.approx_point) AS distance_m, ip.pseudo, ip.professional
     FROM interaction i JOIN commune c ON c.insee = i.commune_insee
     JOIN profile ip ON ip.account_id = i.initiator_id
     LEFT JOIN profile p ON p.account_id = ${actor.accountId}
@@ -80,7 +80,7 @@ export async function getRelayView(db: Db, actor: Actor, id: string, now: Date =
     endsAt: relay.deadlineAt.toISOString(),
     urgent: isUrgent(relay.firstSlotAt, now),
     publishedAt: relay.publishedAt?.toISOString() ?? null,
-    initiator: { pseudo: geo?.pseudo ?? "Membre", counters: counters.get(relay.initiatorId)!, isMe: v.isInitiator },
+    initiator: { pseudo: geo?.pseudo ?? "Membre", professional: geo?.professional ?? false, counters: counters.get(relay.initiatorId)!, isMe: v.isInitiator },
     confirmDeadlineAt: relay.confirmDeadlineAt?.toISOString() ?? null,
     cancelReason: relay.cancelReason,
     doneAt: relay.doneAt?.toISOString() ?? null,

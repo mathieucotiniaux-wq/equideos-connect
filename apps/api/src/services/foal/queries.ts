@@ -21,8 +21,8 @@ export async function getFoalView(db: Db, actor: Actor, id: string, now: Date = 
   if (!foal) throw foalNotFound();
   const v = await loadFoalViewer(db, foal, actor);
   if (!canViewFoal(foal, v, now)) throw foalNotFound();
-  const [geo] = await db.execute<{ commune: string; department: string; distance_m: number | null; pseudo: string }>(sql`
-    SELECT c.name AS commune, c.department, ST_Distance(p.approx_point, i.approx_point) AS distance_m, ip.pseudo
+  const [geo] = await db.execute<{ commune: string; department: string; distance_m: number | null; pseudo: string; professional: boolean }>(sql`
+    SELECT c.name AS commune, c.department, ST_Distance(p.approx_point, i.approx_point) AS distance_m, ip.pseudo, ip.professional
     FROM interaction i JOIN commune c ON c.insee = i.commune_insee
     JOIN profile ip ON ip.account_id = i.initiator_id
     LEFT JOIN profile p ON p.account_id = ${actor.accountId}
@@ -76,7 +76,7 @@ export async function getFoalView(db: Db, actor: Actor, id: string, now: Date = 
     distanceKm: geo?.distance_m == null ? null : roundDistanceKm(Number(geo.distance_m)),
     /** Effacées à la fermeture. */
     photos: foal.status === "open" ? await photoLinks(db, id, now) : [],
-    initiator: { pseudo: geo?.pseudo ?? "Membre", counters: counters.get(foal.initiatorId)!, isMe: v.isInitiator },
+    initiator: { pseudo: geo?.pseudo ?? "Membre", professional: geo?.professional ?? false, counters: counters.get(foal.initiatorId)!, isMe: v.isInitiator },
     me: v.my
       ? {
           responseId: v.my.participationId,

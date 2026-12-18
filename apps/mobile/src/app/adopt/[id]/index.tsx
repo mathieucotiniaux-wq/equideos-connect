@@ -127,6 +127,7 @@ export default function FicheFoal() {
               {f.initiator.pseudo}
             </Text>
           ) : null}
+          {!f.initiator.isMe && f.initiator.professional ? " · Professionnel" : ""}
         </P>
         {!f.initiator.isMe ? <TrustLine c={f.initiator.counters} /> : null}
       </View>

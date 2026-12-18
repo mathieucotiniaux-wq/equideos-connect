@@ -40,7 +40,7 @@ function ReviewCard({ r, pseudo }: { r: PublicReview; pseudo: string }) {
   return (
     <Card accent={ACCENT[r.service]}>
       <P small muted>
-        {r.serviceLabel} · {r.author} · {formatShortFr(new Date(r.publishedAt))}
+        {r.serviceLabel} le {formatShortFr(new Date(r.exchangedAt))} · {r.author} · publié le {formatShortFr(new Date(r.publishedAt))}
       </P>
       <P>{r.body}</P>
       {r.reply ? (

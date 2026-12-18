@@ -101,14 +101,15 @@ export async function listMemberReviews(db: Db, subjectId: string, viewerId: str
     service: ReviewService;
     author: string;
     body: string;
+    ended_at: Date;
     published_at: Date;
     reply_body: string | null;
     reply_at: Date | null;
     reported_at: Date | null;
   }>(sql`
-    SELECT r.id, x.service, p.pseudo AS author, r.body, coalesce(r.published_at, r.deadline_at) AS published_at, r.reply_body, r.reply_at, r.reported_at
+    SELECT r.id, x.service, p.pseudo AS author, r.body, x.ended_at, coalesce(r.published_at, r.deadline_at) AS published_at, r.reply_body, r.reply_at, r.reported_at
     FROM review r
-    JOIN (SELECT DISTINCT interaction_id, service FROM review_exchange) x ON x.interaction_id = r.interaction_id
+    JOIN (SELECT DISTINCT interaction_id, service, ended_at FROM review_exchange) x ON x.interaction_id = r.interaction_id
     JOIN profile p ON p.account_id = r.author_id
     WHERE r.subject_id = ${subjectId} AND r.hidden_at IS NULL AND ${publishedSql(now)}
       AND coalesce(r.published_at, r.deadline_at) >= ${displaySince(now).toISOString()}::timestamptz
@@ -121,6 +122,7 @@ export async function listMemberReviews(db: Db, subjectId: string, viewerId: str
     serviceLabel: REVIEW_SERVICE_LABELS[r.service],
     author: r.author,
     body: r.body,
+    exchangedAt: iso(r.ended_at)!,
     publishedAt: iso(r.published_at)!,
     reply: r.reply_body ? { body: r.reply_body, at: iso(r.reply_at)! } : null,
     canReply: isSubject && !r.reply_body,

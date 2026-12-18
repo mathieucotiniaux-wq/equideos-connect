@@ -34,6 +34,9 @@ export default function RootLayout() {
             <Stack.Screen name="commander/[id]/conversation" options={{ title: "Conversation du groupe" }} />
             <Stack.Screen name="membre/[pseudo]" options={{ title: "Profil" }} />
             <Stack.Screen name="avis" options={{ title: "Laisser un avis" }} />
+            <Stack.Screen name="legal/[doc]" options={{ title: "Conditions" }} />
+            <Stack.Screen name="conditions" options={{ title: "Nos conditions évoluent", headerBackVisible: false }} />
+            <Stack.Screen name="compte/fermer" options={{ title: "Fermer mon compte" }} />
             <Stack.Screen name="relais/index" options={{ title: "Trouver un relais" }} />
             <Stack.Screen name="relais/nouvelle" options={{ title: "Demander un relais" }} />
             <Stack.Screen name="relais/[id]/index" options={{ title: "Demande de relais" }} />

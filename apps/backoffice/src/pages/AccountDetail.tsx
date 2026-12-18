@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import type { AccountStatus } from "@equideos/shared";
@@ -17,6 +18,21 @@ export function AccountDetailPage() {
   const { id } = useParams<{ id: string }>();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["account", id], queryFn: () => api<AccountDetail>(`/v1/admin/accounts/${id}`) });
+  const [exporting, setExporting] = useState(false);
+  const exportData = async (reason: string) => {
+    setExporting(true);
+    try {
+      const data = await api<unknown>(`/v1/admin/accounts/${id}/export?reason=${encodeURIComponent(reason)}`);
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `export-${q.data?.pseudo ?? id}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } finally {
+      setExporting(false);
+    }
+  };
   const decide = useMutation({
     mutationFn: (v: { status: AccountStatus; reason?: string }) => api<AccountDetail>(`/v1/admin/accounts/${id}/status`, { method: "POST", body: v }),
     onSuccess: (data) => {
@@ -41,6 +57,14 @@ export function AccountDetailPage() {
           <h1>
             {a.pseudo} <Badge tone={statusTone(a.status)}>{ACCOUNT_STATUS_LABELS[a.status]}</Badge>
           </h1>
+          <div className="actions">
+            <ReasonAction
+              label="Exporter ses données (RGPD)"
+              placeholder="Ex. demande d'accès reçue par e-mail le …"
+              busy={exporting}
+              onSubmit={(reason) => void exportData(reason)}
+            />
+          </div>
           <div className="grid2">
             <section className="card">
               <h2>Compte</h2>
@@ -57,6 +81,8 @@ export function AccountDetailPage() {
                 <dd>{date(a.validatedAt)}</dd>
                 <dt>Dernière activité</dt>
                 <dd>{dateTime(a.lastActiveAt)}</dd>
+                <dt>Statut</dt>
+                <dd>{a.professional ? "Professionnel (déclaré par le membre)" : "Particulier"}</dd>
                 <dt>Nom</dt>
                 <dd>
                   {a.identity && (a.identity.firstName || a.identity.lastName)

@@ -1,7 +1,8 @@
 import { CRC_PHONE, PROFILE_ACTIVITIES, PROFILE_ACTIVITY_LABELS, type ProfileActivity } from "@equideos/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { Pressable, Text, View } from "react-native";
+import { useState } from "react";
+import { Platform, Pressable, Share, Switch, Text, View } from "react-native";
 import { TrustCountersView } from "../../components/trust-counters";
 import { api, ApiError } from "../../lib/api";
 import type { Me, PublicProfile } from "../../lib/types";
@@ -23,6 +24,28 @@ function ProfilConnecte({ me, signOut, refresh }: { me: Me; signOut: () => Promi
     mutationFn: (next: string[]) => api("/v1/me/profile", { method: "PATCH", body: { activities: next } }),
     onSuccess: () => refresh(),
   });
+  const savePro = useMutation({
+    mutationFn: (professional: boolean) => api("/v1/me/profile", { method: "PATCH", body: { professional } }),
+    onSuccess: () => refresh(),
+  });
+  const [exporting, setExporting] = useState(false);
+  const exportData = async () => {
+    setExporting(true);
+    try {
+      const data = await api<unknown>("/v1/me/export");
+      const json = JSON.stringify(data, null, 2);
+      if (Platform.OS === "web") {
+        const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "mes-donnees-equideos-connect.json";
+        a.click();
+        URL.revokeObjectURL(url);
+      } else await Share.share({ title: "Mes données Équidéos Connect", message: json });
+    } finally {
+      setExporting(false);
+    }
+  };
   const toggle = (a: ProfileActivity) => save.mutate(activities.includes(a) ? activities.filter((x) => x !== a) : [...activities, a]);
   return (
     <Screen>
@@ -54,6 +77,11 @@ function ProfilConnecte({ me, signOut, refresh }: { me: Me; signOut: () => Promi
           })}
         </View>
         <P small muted>Avec « Élevage », vous recevez les alertes « Poulain orphelin » à 200 km, même la nuit. Réglable dans Mes notifications.</P>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 }}>
+          <Switch value={!!me.professional} onValueChange={(v) => savePro.mutate(v)} accessibilityLabel="J'agis pour mon activité professionnelle" trackColor={{ true: colors.orange }} />
+          <Text style={{ flex: 1, color: colors.ink }}>J'agis pour mon activité professionnelle</Text>
+        </View>
+        <P small muted>Les autres membres voient alors la mention « Professionnel » sur votre profil et vos annonces.</P>
         {save.error ? <ErrorText>{save.error instanceof ApiError ? save.error.message : "Enregistrement impossible."}</ErrorText> : null}
       </Card>
       {pub.data ? (
@@ -64,6 +92,13 @@ function ProfilConnecte({ me, signOut, refresh }: { me: Me; signOut: () => Promi
         </>
       ) : null}
       <Button kind="secondary" label="Mes notifications" onPress={() => router.push("/notifications")} />
+      <Card>
+        <SectionLabel>Mes données et conditions</SectionLabel>
+        <Button kind="link" label="Conditions générales d'utilisation" onPress={() => router.push("/legal/cgu")} />
+        <Button kind="link" label="Politique de confidentialité" onPress={() => router.push("/legal/privacy")} />
+        <Button kind="link" label="Télécharger mes données" busy={exporting} onPress={() => void exportData()} />
+        <Button kind="link" label="Fermer mon compte" onPress={() => router.push("/compte/fermer")} />
+      </Card>
       <EquideosLink />
       <P small muted>Service client : {CRC_PHONE}</P>
       <Button kind="danger" label="Se déconnecter" onPress={() => void signOut()} />
