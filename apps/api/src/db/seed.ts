@@ -7,6 +7,8 @@ import * as relays from "../services/relays/commands";
 import { postPrivateMessage } from "../services/relays/conversation";
 import * as helps from "../services/help/commands";
 import { postHelpMessage } from "../services/help/conversation";
+import { addHelpPhoto } from "../services/help/photos";
+import sharp from "sharp";
 import { createDb } from "./client";
 import { seedReference } from "./reference";
 import { config } from "../lib/config";
@@ -163,6 +165,15 @@ const h1 = await helps.createHelp({ ...actor("Claire_M"), now: hoursAgo(26) }, {
   kind: "offer", category: "feed", product: "Floconnés Équidéos, sac de 20 kg", quantity: 6, unit: "bag", dlc: addDaysYmd(today, 60), sealed: true, urgent: false,
   description: "J'ai changé d'aliment : 6 sacs fermés, stockés au sec. À récupérer à Loudéac.", postalCode: "22600", communeInsee: "22093", acceptWarning: true,
 });
+/** Illustration de démo (sac dessiné) : de vraies photos viendront des membres. */
+const demoPhoto = (label: string, color: string) =>
+  sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900"><rect width="1200" height="900" fill="#EEE9DF"/>
+    <path d="M380 180 Q600 120 820 180 L880 760 Q600 820 320 760 Z" fill="${color}" stroke="#6B5A3E" stroke-width="8"/>
+    <rect x="430" y="380" width="340" height="170" rx="16" fill="#FFFFFF" opacity="0.9"/>
+    <text x="600" y="455" font-family="Arial" font-size="44" font-weight="bold" text-anchor="middle" fill="#1C2127">${label}</text>
+    <text x="600" y="515" font-family="Arial" font-size="32" text-anchor="middle" fill="#5B6470">Illustration de démo</text></svg>`)).png().toBuffer();
+await addHelpPhoto(actor("Claire_M"), h1.id, await demoPhoto("Floconnés 20 kg", "#D9B26A"));
+await addHelpPhoto(actor("Claire_M"), h1.id, await demoPhoto("6 sacs fermés", "#C99A4E"));
 const h1a = await helps.respondHelp({ ...actor("Hugo.B"), now: hoursAgo(24) }, h1.id, { message: "Je suis preneur de 3 sacs, je peux passer samedi.", quantity: 3 });
 await helps.respondHelp({ ...actor("Yann_K"), now: hoursAgo(20) }, h1.id, { message: "Deux sacs m'arrangeraient bien, merci !", quantity: 2 });
 await helps.retainHelpResponse({ ...actor("Claire_M"), now: hoursAgo(19) }, h1.id, h1a.responseId);

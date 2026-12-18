@@ -3,7 +3,7 @@
  * membres, sélection (plusieurs sur une offre, une sur une demande), fermeture, compteurs, rappels, conversation.
  */
 import { afterAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import type { CreateHelpBody } from "@equideos/shared";
 import { buildApp } from "../src/app";
@@ -14,6 +14,8 @@ import * as cmd from "../src/services/help/commands";
 import { listHelpConversations, listHelpMessages, postHelpMessage } from "../src/services/help/conversation";
 import { getHelpView, helpMapItems, listHelpNearby, listMyHelps } from "../src/services/help/queries";
 import { trustCounters } from "../src/services/relays/core";
+import { addHelpPhoto, readHelpPhoto, removeHelpPhoto } from "../src/services/help/photos";
+import sharp from "sharp";
 import { makeMember, setupDb, T0, type Member } from "./helpers";
 
 const { db } = setupDb();
@@ -255,6 +257,49 @@ describe("conversation privée", () => {
   });
 });
 
+describe("photos", () => {
+  /** JPEG de test avec des métadonnées EXIF (appareil, position) qui doivent disparaître. */
+  const jpeg = () =>
+    sharp({ create: { width: 2400, height: 1600, channels: 3, background: "#C8A060" } })
+      .withExif({ IFD0: { Make: "Téléphone", Model: "Test" }, IFD3: { GPSLatitudeRef: "N", GPSLatitude: "48/1 10/1 0/1" } })
+      .jpeg()
+      .toBuffer();
+  const parse = (url: string) => {
+    const u = new URL(url, "http://x");
+    return [u.pathname.split("/").at(-1)!, Number(u.searchParams.get("e")), u.searchParams.get("s")!] as const;
+  };
+
+  it("3 au plus, offres seulement, réencodées sans métadonnées, effacées à la fermeture", async () => {
+    const { lou, claire } = await people();
+    const { id } = await cmd.createHelp(c(lou), offer());
+    const r = await cmd.createHelp(c(lou), request());
+    await expect(addHelpPhoto(c(lou), r.id, await jpeg())).rejects.toMatchObject({ code: "PHOTO_OFFER_ONLY" });
+    await expect(addHelpPhoto(c(claire), id, await jpeg())).rejects.toMatchObject({ status: 404 });
+    await expect(addHelpPhoto(c(lou), id, Buffer.from("pas une image"))).rejects.toMatchObject({ code: "PHOTO_INVALID" });
+    const first = await addHelpPhoto(c(lou), id, await jpeg());
+    await addHelpPhoto(c(lou), id, await jpeg());
+    await addHelpPhoto(c(lou), id, await jpeg());
+    await expect(addHelpPhoto(c(lou), id, await jpeg())).rejects.toMatchObject({ code: "PHOTO_LIMIT" });
+    await removeHelpPhoto(c(lou), id, first.photoId);
+    await addHelpPhoto(c(lou), id, await jpeg());
+
+    const v = await getHelpView(db, claire.actor, id, new Date());
+    expect(v.photos).toHaveLength(3);
+    const [pid, e, sig] = parse(v.photos[0]!.url);
+    const img = await readHelpPhoto(db, pid, e, sig);
+    const meta = await sharp(img).metadata();
+    expect([meta.format, meta.width, meta.exif]).toEqual(["webp", 1600, undefined]);
+    await expect(readHelpPhoto(db, pid, e, "faux")).rejects.toMatchObject({ status: 404 });
+    expect((await listHelpNearby(db, claire.actor, {}, new Date()))[0]?.photo).not.toBeNull();
+
+    await cmd.cancelHelp(c(lou), id, "unavailable");
+    await expect(readHelpPhoto(db, pid, e, sig)).rejects.toMatchObject({ status: 404 });
+    expect((await getHelpView(db, lou.actor, id, new Date())).photos).toEqual([]);
+    const left = await db.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM help_photo WHERE interaction_id = ${id} AND data IS NOT NULL`);
+    expect(Number(left[0]!.n)).toBe(0);
+  });
+});
+
 describe("API", () => {
   let app: FastifyInstance | undefined;
   afterAll(async () => app?.close());
@@ -274,6 +319,12 @@ describe("API", () => {
     const res = await app.inject({ method: "POST", url: `/v1/help/${id}/responses`, headers: h(tc), payload: { message: "Je prendrais bien 2 sacs." } });
     expect(res.statusCode).toBe(201);
     expect(res.json().me.status).toBe("sent");
+    const png = await sharp({ create: { width: 40, height: 30, channels: 3, background: "#336699" } }).png().toBuffer();
+    const up = await app.inject({ method: "POST", url: `/v1/help/${id}/photos`, headers: { ...h(tl), "content-type": "image/png" }, payload: png });
+    expect(up.statusCode).toBe(201);
+    const photoUrl = up.json().photos[0].url as string;
+    const got = await app.inject({ method: "GET", url: photoUrl });
+    expect([got.statusCode, got.headers["content-type"]]).toEqual([200, "image/webp"]);
     const map = await app.inject({ method: "GET", url: "/v1/map?bbox=-3.5,47.8,-2.1,48.6", headers: h(tc) });
     expect(map.json().groups.flatMap((g: { items: { service: string }[] }) => g.items).some((x: { service: string }) => x.service === "help")).toBe(true);
     const prefs = await app.inject({ method: "GET", url: "/v1/me/notification-preferences?service=help", headers: h(tc) });

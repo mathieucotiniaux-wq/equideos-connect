@@ -3,7 +3,7 @@
  * La clé vient de DATA_ENCRYPTION_KEY (32 octets en base64) ; obligatoire en production.
  * Format stocké : « v1:<iv>:<tag>:<texte chiffré> » en base64url.
  */
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { config } from "./config";
 
 function key(): Buffer {
@@ -30,4 +30,15 @@ export function decrypt(stored: string): string {
   const d = createDecipheriv("aes-256-gcm", key(), Buffer.from(iv, "base64url"));
   d.setAuthTag(Buffer.from(tag, "base64url"));
   return Buffer.concat([d.update(Buffer.from(data, "base64url")), d.final()]).toString("utf8");
+}
+
+/** Lien d'image signé et daté (les balises image ne peuvent pas envoyer le jeton de session). */
+export function signUrlPart(value: string, expiresAt: number): string {
+  return createHmac("sha256", key()).update(`img:${value}:${expiresAt}`).digest("base64url").slice(0, 32);
+}
+export function checkUrlPart(value: string, expiresAt: number, sig: string, now = Date.now()): boolean {
+  if (!Number.isFinite(expiresAt) || expiresAt < now) return false;
+  const a = Buffer.from(signUrlPart(value, expiresAt));
+  const b = Buffer.from(sig);
+  return a.length === b.length && timingSafeEqual(a, b);
 }

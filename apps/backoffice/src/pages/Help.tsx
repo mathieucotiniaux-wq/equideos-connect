@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { HELP_CATEGORY_RULES, HELP_CLOSE_REASON_LABELS, HELP_KIND_NOUNS, formatQuantity, type HelpCategory, type HelpCloseReason, type HelpKind, type HelpStatus, type HelpUnit } from "@equideos/shared";
-import { api } from "../api";
+import { API_URL, api } from "../api";
 import { Badge, ErrorBox, ReasonAction } from "../components";
 import { dateTime } from "../format";
 
@@ -26,6 +26,7 @@ interface HelpRow {
   createdAt: string;
   deadlineAt: string;
   activeResponses: number;
+  photos: string[];
 }
 
 const TABS = [
@@ -91,6 +92,15 @@ export function HelpPage() {
             {h.status !== "closed" ? ` · jusqu'au ${dateTime(h.deadlineAt)}` : ""}
           </p>
           {h.description ? <blockquote>{h.description}</blockquote> : null}
+          {h.photos.length ? (
+            <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+              {h.photos.map((u, i) => (
+                <a key={u} href={`${API_URL}${u}`} target="_blank" rel="noreferrer">
+                  <img src={`${API_URL}${u}`} alt={`Photo ${i + 1}`} style={{ height: 120, borderRadius: 8, border: "1px solid #E3E5E8" }} />
+                </a>
+              ))}
+            </div>
+          ) : null}
           {h.reviewWords.length ? (
             <p className="small">
               Mots à vérifier : {h.reviewWords.map((w) => <Badge key={w} tone="orange">{w}</Badge>)} {h.reviewed ? <span className="muted">· vérifiée</span> : null}

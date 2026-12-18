@@ -33,16 +33,17 @@ export class ApiError extends Error {
 
 const newKey = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 
-export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+export async function api<T>(path: string, init: { method?: string; body?: unknown; raw?: { body: Blob; type: string } } = {}): Promise<T> {
   const method = init.method ?? "GET";
   const token = await tokenStore.get();
   const headers: Record<string, string> = { accept: "application/json" };
   if (init.body !== undefined) headers["content-type"] = "application/json";
+  if (init.raw) headers["content-type"] = init.raw.type;
   if (token) headers.authorization = `Bearer ${token}`;
   if (method === "POST") headers["idempotency-key"] = newKey(); // un double appui ne refait pas l'action
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, { method, headers, body: init.body === undefined ? undefined : JSON.stringify(init.body), credentials: "include" });
+    res = await fetch(`${API_URL}${path}`, { method, headers, body: init.raw ? init.raw.body : init.body === undefined ? undefined : JSON.stringify(init.body), credentials: "include" });
   } catch {
     throw new ApiError(0, "NETWORK", "Connexion impossible. Vérifiez votre réseau puis réessayez.");
   }
@@ -54,3 +55,6 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   }
   return data as T;
 }
+
+/** Adresse complète d'une ressource servie par l'API (photos signées). */
+export const apiUrl = (path: string) => `${API_URL}${path}`;

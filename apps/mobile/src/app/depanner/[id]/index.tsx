@@ -1,13 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { Image, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import * as ImagePicker from "expo-image-picker";
 import {
   HELP_CANCEL_REASONS,
   HELP_CANCEL_REASON_LABELS,
   HELP_CATEGORY_RULES,
   HELP_KIND_LABELS,
   HELP_MAX_DAYS,
+  HELP_MAX_PHOTOS,
   addDaysYmd,
   formatQuantity,
   type HelpAction,
@@ -15,7 +17,7 @@ import {
 } from "@equideos/shared";
 import { TrustLine } from "../../../components/trust-counters";
 import { Button, Card, ErrorState, ErrorText, Field, HelpResponseBadge, HelpStatusBadge, Loading, P, SectionLabel, Title, UrgentBadge } from "../../../components/ui";
-import { api, ApiError } from "../../../lib/api";
+import { api, apiUrl, ApiError } from "../../../lib/api";
 import { confirmAction } from "../../../lib/confirm";
 import { colors, fonts, space } from "../../../lib/theme";
 import type { HelpView } from "../../../lib/types";
@@ -39,7 +41,7 @@ export default function FicheDepannage() {
   const [error, setError] = useState<string | null>(null);
 
   const mutation = useMutation({
-    mutationFn: (m: { path: string; body?: unknown; method?: "POST" | "PUT" | "PATCH" }) => api<HelpView>(`/v1/help/${id}${m.path}`, { method: m.method ?? "POST", body: m.body }),
+    mutationFn: (m: { path: string; body?: unknown; method?: "POST" | "PUT" | "PATCH" | "DELETE" }) => api<HelpView>(`/v1/help/${id}${m.path}`, { method: m.method ?? "POST", body: m.body }),
     onSuccess: async (data) => {
       qc.setQueryData(["help-item", id], data);
       setPanel(null);
@@ -62,7 +64,7 @@ export default function FicheDepannage() {
     );
   const h = q.data;
   const can = (a: HelpAction) => h.allowedActions.includes(a);
-  const run = (path: string, body?: unknown, method?: "POST" | "PUT" | "PATCH") => mutation.mutate({ path, body, method });
+  const run = (path: string, body?: unknown, method?: "POST" | "PUT" | "PATCH" | "DELETE") => mutation.mutate({ path, body, method });
   const open = (p: Panel, initialText = "", initialQty = "") => {
     setPanel(p);
     setText(initialText);
@@ -74,6 +76,21 @@ export default function FicheDepannage() {
   const unitWord = formatQuantity(2, h.unit).replace(/^2 /, "");
   const isOffer = h.kind === "offer";
   const retained = h.responses?.filter((r) => r.status === "retained") ?? [];
+  const canAddPhoto = h.initiator.isMe && isOffer && h.status !== "closed" && h.photos.length < HELP_MAX_PHOTOS;
+  const addPhoto = async () => {
+    setError(null);
+    const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.85, allowsMultipleSelection: false });
+    const asset = picked.canceled ? null : picked.assets[0];
+    if (!asset) return;
+    try {
+      const blob = await (await fetch(asset.uri)).blob();
+      const data = await api<HelpView>(`/v1/help/${id}/photos`, { method: "POST", raw: { body: blob, type: asset.mimeType ?? (blob.type || "image/jpeg") } });
+      qc.setQueryData(["help-item", id], data);
+      await qc.invalidateQueries({ queryKey: ["help"] });
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Envoi de la photo impossible.");
+    }
+  };
   const extendMax = (() => {
     const fromPub = addDaysYmd((h.publishedAt ?? new Date().toISOString()).slice(0, 10), HELP_MAX_DAYS);
     return h.dlc && addDaysYmd(h.dlc, -1) < fromPub ? addDaysYmd(h.dlc, -1) : fromPub;
@@ -122,6 +139,30 @@ export default function FicheDepannage() {
         <Card>
           <P>Retirée par le service client. Motif : {h.closeNote}</P>
         </Card>
+      ) : null}
+
+      {h.photos.length ? (
+        <ScrollView horizontal contentContainerStyle={{ gap: space(1) }} accessibilityLabel={`${h.photos.length} photo${h.photos.length > 1 ? "s" : ""}`}>
+          {h.photos.map((p, i) => (
+            <View key={p.id} style={{ gap: 4 }}>
+              <Image
+                source={{ uri: apiUrl(p.url) }}
+                accessibilityLabel={`Photo ${i + 1} de ${h.product}`}
+                style={{ width: 240, height: Math.round((240 * p.height) / p.width), maxHeight: 320, borderRadius: 12, backgroundColor: colors.border }}
+                resizeMode="cover"
+              />
+              {h.initiator.isMe && h.status !== "closed" ? (
+                <Button kind="link" color={colors.danger} label="Retirer" busy={mutation.isPending} onPress={() => run(`/photos/${p.id}`, undefined, "DELETE")} />
+              ) : null}
+            </View>
+          ))}
+        </ScrollView>
+      ) : null}
+      {canAddPhoto ? (
+        <View style={{ gap: 4 }}>
+          <Button kind="secondary" color={colors.blue} label={`Ajouter une photo (${h.photos.length}/${HELP_MAX_PHOTOS})`} onPress={() => void addPhoto()} />
+          <P small muted>Position et informations de l'appareil sont retirées. Les photos sont effacées dès que l'offre est fermée.</P>
+        </View>
       ) : null}
 
       <Card accent={colors.blue}>

@@ -32,6 +32,14 @@
         {
           "color": "#ED8B00"
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Équidéos Connect accède à vos photos pour illustrer une offre de dépannage.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
       ]
     ],
     "scheme": "equideosconnect",

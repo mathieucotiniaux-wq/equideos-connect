@@ -7,6 +7,7 @@ import type { HelpCategory, HelpCloseReason, HelpKind, HelpStatus, HelpUnit } fr
 import type { Db } from "../db/client";
 import { assertCrc, type AdminCtx } from "./admin";
 import { moderateHelp } from "./help/commands";
+import { signedPhotoUrl } from "./help/photos";
 
 export interface HelpAdminRow {
   id: string;
@@ -29,6 +30,7 @@ export interface HelpAdminRow {
   createdAt: string;
   deadlineAt: string;
   activeResponses: number;
+  photos: string[];
 }
 
 /** queue : à vérifier ; open : toutes les annonces ouvertes ; closed : 100 dernières fermées. */
@@ -74,6 +76,13 @@ export async function listHelpForCrc(db: Db, state: "queue" | "open" | "closed")
     ORDER BY ${state === "closed" ? sql`i.closed_at DESC` : sql`i.created_at ASC`}
     LIMIT 100`);
   const arr = (v: string[] | string | null) => (v === null ? [] : Array.isArray(v) ? v : v.replace(/^\{|\}$/g, "").split(",").filter(Boolean).map((s) => s.replace(/^"|"$/g, "")));
+  const now = new Date();
+  const ids = rows.map((r) => r.id);
+  const photos = ids.length
+    ? await db.execute<{ id: string; interaction_id: string }>(sql`
+        SELECT id, interaction_id FROM help_photo WHERE purged_at IS NULL AND interaction_id IN (${sql.join(ids.map((x) => sql`${x}::uuid`), sql`, `)})
+        ORDER BY position`)
+    : [];
   return rows.map((r) => ({
     id: r.id,
     kind: r.kind,
@@ -95,6 +104,7 @@ export async function listHelpForCrc(db: Db, state: "queue" | "open" | "closed")
     createdAt: new Date(r.created_at).toISOString(),
     deadlineAt: new Date(r.deadline_at).toISOString(),
     activeResponses: Number(r.active),
+    photos: r.status === "closed" ? [] : photos.filter((p) => p.interaction_id === r.id).map((p) => signedPhotoUrl(p.id, now)),
   }));
 }
 

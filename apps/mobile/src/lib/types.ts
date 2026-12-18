@@ -185,6 +185,7 @@ export interface HelpSummary {
   urgent: boolean;
   exchangeInProgress: boolean;
   responseCount: number | null;
+  photo: { url: string } | null;
   me: { isInitiator: boolean; response: HelpResponseStatus | null } | null;
 }
 
@@ -209,6 +210,7 @@ export interface HelpView {
   commune: string;
   distanceKm: number | null;
   exchangeInProgress: boolean;
+  photos: { id: string; url: string; width: number; height: number }[];
   initiator: { pseudo: string; counters: TrustCounters; isMe: boolean };
   underReview: boolean;
   me: {

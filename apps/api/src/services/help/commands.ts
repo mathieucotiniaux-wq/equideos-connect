@@ -44,6 +44,7 @@ import {
   type HelpViewer,
 } from "./core";
 import { ensurePrivateConversation, postHelpSystemMessage } from "./conversation";
+import { purgeHelpPhotos } from "./photos";
 
 /** Charge l'annonce verrouillée, vérifie qu'elle est visible et que l'action est permise. */
 async function forAction(tx: Tx, c: Ctx, id: string, action: HelpAction, now: Date): Promise<{ help: HelpRow; v: HelpViewer }> {
@@ -281,6 +282,8 @@ export async function closeHelp(tx: Tx, help: HelpRow, reason: HelpCloseReason, 
   for (const r of others) await endHelpResponse(tx, r.participationId, "not_retained", reason, now);
   await tx.update(helpPost).set({ status: "closed", closeReason: reason, closeNote: note }).where(eq(helpPost.interactionId, help.interactionId));
   await tx.update(interaction).set({ closedAt: now }).where(eq(interaction.id, help.interactionId));
+  // Les photos disparaissent dès que l'offre est passée.
+  await purgeHelpPhotos(tx, help.interactionId, now);
   const before = help.status;
   help.status = "closed";
   help.closeReason = reason;

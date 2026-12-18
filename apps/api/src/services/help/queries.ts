@@ -19,6 +19,7 @@ import { roundDistanceKm } from "../group-orders/core";
 import { trustCounters } from "../relays/core";
 import { allHelpResponses, canViewHelp, helpContext, helpNotFound, loadHelp, loadHelpViewer, type HelpRow } from "./core";
 import { helpCanWrite, helpUnreadByResponse } from "./conversation";
+import { photoLinks, signedPhotoUrl } from "./photos";
 
 /** Badge « urgent » : demande urgente publiée il y a moins de 48 h. */
 const isUrgent = (h: { kind: HelpKind; urgent: boolean; status: HelpStatus }, publishedAt: Date | null, now: Date) =>
@@ -78,6 +79,8 @@ export async function getHelpView(db: Db, actor: Actor, id: string, now: Date = 
     distanceKm: geo?.distance_m == null ? null : roundDistanceKm(Number(geo.distance_m)),
     /** « Échange en cours » : au moins une réponse retenue, l'annonce reste ouverte. */
     exchangeInProgress: help.status === "open" && retainedCount > 0,
+    /** Offre seulement ; effacées à la fermeture. */
+    photos: help.kind === "offer" && help.status !== "closed" ? await photoLinks(db, id, now) : [],
     initiator: { pseudo: geo?.pseudo ?? "Membre", counters: counters.get(help.initiatorId)!, isMe: v.isInitiator },
     /** Pour l'initiateur : l'annonce attend une vérification du service client (mots à vérifier). */
     underReview: v.isInitiator && (help.status === "pending_review" || (!!help.reviewWords?.length && !help.reviewedAt)),
@@ -123,6 +126,7 @@ export interface HelpSummary {
   urgent: boolean;
   exchangeInProgress: boolean;
   responseCount: number | null;
+  photo: { url: string } | null;
   me: { isInitiator: boolean; response: HelpResponseStatus | null } | null;
 }
 
@@ -146,6 +150,7 @@ type Row = {
   retained: number;
   active: number;
   my_response: HelpResponseStatus | null;
+  photo_id: string | null;
   lat: number;
   lon: number;
   commune_insee: string;
@@ -170,6 +175,7 @@ function toSummary(r: Row, me: string, now: Date): HelpSummary {
     urgent: isUrgent({ kind: r.kind, urgent: r.urgent, status: r.status }, r.published_at ? new Date(r.published_at) : null, now),
     exchangeInProgress: r.status === "open" && Number(r.retained) > 0,
     responseCount: mine ? Number(r.active) : null,
+    photo: r.photo_id ? { url: signedPhotoUrl(r.photo_id, now) } : null,
     me: mine || r.my_response ? { isInitiator: mine, response: r.my_response } : null,
   };
 }
@@ -183,7 +189,9 @@ const baseSelect = (me: string) => sql`
          (SELECT count(*)::int FROM participation pa JOIN help_response hr ON hr.participation_id = pa.id
             WHERE pa.interaction_id = i.id AND hr.status IN ('sent', 'retained')) AS active,
          (SELECT hr.status FROM participation pa JOIN help_response hr ON hr.participation_id = pa.id
-            WHERE pa.interaction_id = i.id AND pa.account_id = ${me} ORDER BY pa.joined_at DESC, pa.id DESC LIMIT 1) AS my_response
+            WHERE pa.interaction_id = i.id AND pa.account_id = ${me} ORDER BY pa.joined_at DESC, pa.id DESC LIMIT 1) AS my_response,
+         (SELECT ph.id FROM help_photo ph WHERE ph.interaction_id = i.id AND ph.purged_at IS NULL AND h.status <> 'closed'
+            ORDER BY ph.position LIMIT 1) AS photo_id
   FROM help_post h
   JOIN interaction i ON i.id = h.interaction_id
   JOIN commune c ON c.insee = i.commune_insee

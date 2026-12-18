@@ -44,6 +44,7 @@ import {
 import { uuidv7 } from "../lib/uuid";
 
 const citext = customType<{ data: string }>({ dataType: () => "citext" });
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 /** Point géographique calculé par la base depuis lat/lon ; jamais lu directement par le serveur. */
 const geographyPoint = customType<{ data: string }>({ dataType: () => "geography(Point,4326)" });
 
@@ -630,4 +631,25 @@ export const helpResponse = pgTable(
     endReason: text("end_reason"),
   },
   (t) => [check("help_response_message_check", sql`char_length(${t.message}) BETWEEN 10 AND 500`)],
+);
+
+/**
+ * Photos d'une offre (3 au plus), réencodées en WebP sans métadonnées. Le contenu est effacé dès que l'offre est fermée
+ * (résolue, annulée, expirée ou retirée) : la ligne reste comme trace, sans image (décidé le 18/12/2026).
+ */
+export const helpPhoto = pgTable(
+  "help_photo",
+  {
+    id: id(),
+    interactionId: uuid("interaction_id").notNull().references(() => interaction.id),
+    position: integer("position").notNull(),
+    data: bytea("data"),
+    width: integer("width").notNull(),
+    height: integer("height").notNull(),
+    bytes: integer("bytes").notNull(),
+    createdAt: createdAt(),
+    removedAt: ts("removed_at"),
+    purgedAt: ts("purged_at"),
+  },
+  (t) => [index("help_photo_interaction_idx").on(t.interactionId, t.position), check("help_photo_purged_check", sql`(${t.purgedAt} IS NULL) OR (${t.data} IS NULL)`)],
 );

@@ -71,6 +71,13 @@
       "when": 1797586239595,
       "tag": "0009_help_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797587496889,
+      "tag": "0010_help_photo",
+      "breakpoints": true
     }
   ]
 }

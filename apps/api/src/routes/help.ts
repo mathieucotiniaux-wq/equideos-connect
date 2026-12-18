@@ -14,12 +14,14 @@ import {
   updateHelpBody,
 } from "@equideos/shared";
 import type { Db } from "../db/client";
+import { AppError } from "../lib/errors";
 import { requireMember } from "../plugins/auth";
 import { registerIdempotency } from "../plugins/idempotency";
 import * as cmd from "../services/help/commands";
 import type { Ctx } from "../services/help/core";
 import { listHelpConversations, listHelpMessages, markHelpRead, postHelpMessage } from "../services/help/conversation";
 import { getHelpView, listHelpNearby, listMyHelps } from "../services/help/queries";
+import { PHOTO_MAX_UPLOAD_BYTES, addHelpPhoto, readHelpPhoto, removeHelpPhoto } from "../services/help/photos";
 
 const idParam = z.object({ id: z.uuid() });
 const convParams = z.object({ id: z.uuid(), responseId: z.uuid() });
@@ -90,6 +92,30 @@ export const helpRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
     await cmd.cancelHelp(ctx(req), req.params.id, req.body.reason, req.body.note);
     return view(req, req.params.id);
   });
+
+  /* Photos d'une offre : corps brut image/*, réencodé côté serveur. Lecture par lien signé (sans jeton de session). */
+  app.addContentTypeParser(/^image\//, { parseAs: "buffer", bodyLimit: PHOTO_MAX_UPLOAD_BYTES }, (_req, body, done) => done(null, body));
+  app.post(
+    "/help/:id/photos",
+    { config: { rateLimit: { max: 20, timeWindow: "1 hour" } }, bodyLimit: PHOTO_MAX_UPLOAD_BYTES, schema: { tags, params: idParam } },
+    async (req, reply) => {
+      if (!Buffer.isBuffer(req.body)) throw new AppError(415, "PHOTO_INVALID", "Envoyez une image (JPEG, PNG, WebP ou HEIC).");
+      await addHelpPhoto(ctx(req), req.params.id, req.body);
+      return reply.code(201).send(await view(req, req.params.id));
+    },
+  );
+  app.delete("/help/:id/photos/:photoId", { schema: { tags, params: z.object({ id: z.uuid(), photoId: z.uuid() }) } }, async (req) => {
+    await removeHelpPhoto(ctx(req), req.params.id, req.params.photoId);
+    return view(req, req.params.id);
+  });
+  app.get(
+    "/help-photos/:photoId",
+    { schema: { tags, params: z.object({ photoId: z.uuid() }), querystring: z.object({ e: z.coerce.number(), s: z.string().max(64) }) } },
+    async (req, reply) => {
+      const data = await readHelpPhoto(db, req.params.photoId, req.query.e, req.query.s);
+      return reply.header("content-type", "image/webp").header("cache-control", "private, max-age=3600").header("x-content-type-options", "nosniff").send(data);
+    },
+  );
 
   /* Conversation privée d'une réponse (initiateur et répondant seulement). */
   app.get("/help/:id/responses/:responseId/messages", { schema: { tags, params: convParams, querystring: messagesQuery } }, async (req) =>
