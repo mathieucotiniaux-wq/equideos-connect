@@ -1,3 +1,4 @@
+import { ReportPost } from "../../../components/report-post";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -352,6 +353,7 @@ export default function FicheFoal() {
       ) : null}
 
       {error && !panel ? <ErrorText>{error}</ErrorText> : null}
+      {!f.initiator.isMe ? <ReportPost postId={f.id} /> : null}
       <P small muted>
         Adopt my foal met en relation, sans vente ni paiement. En cas de souci de santé du poulain ou de la jument, appelez votre vétérinaire. Signalez toute annonce suspecte au service client.
       </P>

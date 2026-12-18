@@ -37,6 +37,7 @@ export async function dashboard(db: Db) {
     SELECT
       (SELECT count(*)::int FROM account WHERE status = 'pending') AS pending_accounts,
       (SELECT count(*)::int FROM message_report WHERE handled_at IS NULL) AS open_reports,
+      (SELECT count(*)::int FROM interaction_report WHERE handled_at IS NULL) AS open_post_reports,
       (SELECT count(*)::int FROM group_order WHERE status IN ('seeking','franco_reached')) AS open_orders,
       (SELECT count(*)::int FROM group_order WHERE status = 'ordering') AS ordering_orders,
       (SELECT count(*)::int FROM group_order WHERE status = 'completed' AND forced_closed_at IS NOT NULL) AS forced_closed,
@@ -50,6 +51,7 @@ export async function dashboard(db: Db) {
   return {
     pendingAccounts: r!.pending_accounts!,
     openReports: r!.open_reports!,
+    openPostReports: r!.open_post_reports!,
     openOrders: r!.open_orders!,
     orderingOrders: r!.ordering_orders!,
     forcedClosed: r!.forced_closed!,
@@ -234,16 +236,18 @@ export async function listReports(db: Db, opts: { open: boolean }) {
     author: string;
     reporter: string;
     order_id: string;
-    ec_code: string;
+    ec_code: string | null;
+    service: string;
     reports_on_message: number;
   }>(sql`
     SELECT r.id, r.created_at, r.reason, r.handled_at, r.decision, m.id AS message_id, m.body, m.hidden_at, m.created_at AS message_at,
-           m.author_id, pa.pseudo AS author, pr.pseudo AS reporter, cv.interaction_id AS order_id, go.ec_code,
+           m.author_id, pa.pseudo AS author, pr.pseudo AS reporter, cv.interaction_id AS order_id, go.ec_code, i.service,
            (SELECT count(*)::int FROM message_report r2 WHERE r2.message_id = m.id) AS reports_on_message
     FROM message_report r
     JOIN conversation_message m ON m.id = r.message_id
     JOIN conversation cv ON cv.id = m.conversation_id
-    JOIN group_order go ON go.interaction_id = cv.interaction_id
+    JOIN interaction i ON i.id = cv.interaction_id
+    LEFT JOIN group_order go ON go.interaction_id = cv.interaction_id
     JOIN profile pa ON pa.account_id = m.author_id
     JOIN profile pr ON pr.account_id = r.reporter_id
     WHERE ${opts.open ? sql`r.handled_at IS NULL` : sql`r.handled_at IS NOT NULL`}
@@ -258,6 +262,7 @@ export async function listReports(db: Db, opts: { open: boolean }) {
     message: { id: r.message_id, body: r.body, hidden: r.hidden_at !== null, createdAt: new Date(r.message_at).toISOString() },
     author: { id: r.author_id, pseudo: r.author },
     reporter: r.reporter,
+    service: r.service,
     order: { id: r.order_id, ecCode: r.ec_code },
     reportsOnMessage: r.reports_on_message,
   }));

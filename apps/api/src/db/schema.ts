@@ -495,6 +495,29 @@ export const messageReport = pgTable(
   ],
 );
 
+/** Signalement d'une annonce (relais, dépannage, Adopt my foal) par un membre ; traité par le service client. */
+export const interactionReport = pgTable(
+  "interaction_report",
+  {
+    id: id(),
+    interactionId: uuid("interaction_id").notNull().references(() => interaction.id),
+    reporterId: uuid("reporter_id").notNull().references(() => account.id),
+    reason: text("reason").notNull(),
+    note: text("note"),
+    createdAt: createdAt(),
+    handledAt: ts("handled_at"),
+    handledBy: uuid("handled_by").references(() => account.id),
+    /** removed : annonce retirée ; dismissed : classé sans suite. */
+    decision: text("decision"),
+    decisionReason: text("decision_reason"),
+  },
+  (t) => [
+    uniqueIndex("interaction_report_once_idx").on(t.interactionId, t.reporterId),
+    index("interaction_report_open_idx").on(t.createdAt).where(sql`handled_at IS NULL`),
+    check("interaction_report_decision_check", sql`${t.decision} IS NULL OR ${t.decision} IN ('removed', 'dismissed')`),
+  ],
+);
+
 /* ───────────── Trouver un relais ───────────── */
 
 export const relayRequest = pgTable(

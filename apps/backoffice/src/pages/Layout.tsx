@@ -19,7 +19,7 @@ export function Layout() {
           Tableau de bord
         </NavLink>
         <NavLink to="/comptes">Comptes {count(dash.data?.pendingAccounts)}</NavLink>
-        <NavLink to="/signalements">Signalements {count(dash.data?.openReports)}</NavLink>
+        <NavLink to="/signalements">Signalements {count(dash.data ? dash.data.openReports + dash.data.openPostReports : undefined)}</NavLink>
         <NavLink to="/commandes">Commandes groupées</NavLink>
         <NavLink to="/relais">Relais {count(dash.data?.openContests)}</NavLink>
         <NavLink to="/depannage">Dépannage {count(dash.data?.helpQueue)}</NavLink>

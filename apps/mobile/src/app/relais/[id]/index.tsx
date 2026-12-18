@@ -1,3 +1,4 @@
+import { ReportPost } from "../../../components/report-post";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -316,6 +317,7 @@ export default function FicheRelais() {
       ) : null}
 
       {error && panel !== "respond" && panel !== "edit_response" ? <ErrorText>{error}</ErrorText> : null}
+      {!r.initiator.isMe ? <ReportPost postId={r.id} /> : null}
       <P small muted>
         Entraide entre membres : l'app ne propose ni rémunération ni contrepartie, et n'en garantit aucune. Les soins vétérinaires, injections, transports et la monte sont exclus.
       </P>

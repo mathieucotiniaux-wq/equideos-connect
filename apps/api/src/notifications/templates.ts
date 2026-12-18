@@ -108,6 +108,10 @@ export function render(event: NotificationEvent, interactionId: string | null, c
         : p.service === "adopt_my_foal"
         ? t("[CRC] Message signalé (Adopt my foal)", `Un message a été signalé dans une conversation Adopt my foal${at}.`, "/")
         : t(`[CRC] Message signalé ${c.ecCode}`, `Un message a été signalé dans la conversation de la commande groupée${at}.`, "/");
+    case "crc_post_reported": {
+      const svc = p.service === "relay" ? "de relais" : p.service === "help" ? "de dépannage" : "Adopt my foal";
+      return t(`[CRC] Annonce signalée (${svc})`, `Une annonce ${svc}${at} a été signalée. Motif : ${typeof p.reason === "string" ? p.reason : "non précisé"}.`, "/");
+    }
     default:
       if (event.startsWith("foal_")) return renderFoal(event, interactionId, c);
       return event.startsWith("help_") || event === "crc_help_review" ? renderHelp(event, interactionId, c) : renderRelay(event, interactionId, c);

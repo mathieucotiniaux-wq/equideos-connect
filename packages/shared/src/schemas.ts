@@ -131,3 +131,18 @@ export const francoGridBody = z.object({
     .max(2000),
 });
 export type FrancoGridBody = z.infer<typeof francoGridBody>;
+
+/* Signalement d'une annonce (relais, dépannage, Adopt my foal) au service client */
+export const POST_REPORT_REASONS = ["sale", "forbidden_product", "off_topic", "inappropriate", "scam", "other"] as const;
+export type PostReportReason = (typeof POST_REPORT_REASONS)[number];
+export const POST_REPORT_REASON_LABELS: Record<PostReportReason, string> = {
+  sale: "Vente d'un animal ou d'un produit",
+  forbidden_product: "Produit interdit (médicament, vermifuge, soin)",
+  off_topic: "Hors sujet pour ce service",
+  inappropriate: "Propos déplacés ou insultants",
+  scam: "Arnaque ou demande d'argent suspecte",
+  other: "Autre",
+};
+export const postReportBody = z
+  .object({ reason: z.enum(POST_REPORT_REASONS), note: z.string().trim().max(300).optional() })
+  .refine((b) => b.reason !== "other" || (b.note?.length ?? 0) >= 5, { path: ["note"], message: "Précisez le motif" });

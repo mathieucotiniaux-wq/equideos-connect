@@ -1,3 +1,4 @@
+import { decidePostReport, listPostReports } from "../services/post-reports";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { ACCOUNT_STATUSES, GROUP_ORDER_STATUSES } from "@equideos/shared";
@@ -78,6 +79,19 @@ export const adminRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }
     { schema: { tags, params: idParam, body: z.object({ decision: z.enum(["hide", "dismiss"]), reason }) } },
     async (req) => {
       await decideReport(ctx(req), req.params.id, req.body.decision, req.body.reason);
+      return { ok: true };
+    },
+  );
+
+  /* Annonces signalées (relais, dépannage, Adopt my foal) */
+  app.get("/post-reports", { schema: { tags, querystring: z.object({ state: z.enum(["open", "handled"]).default("open") }) } }, async (req) => ({
+    items: await listPostReports(db, { open: req.query.state === "open" }),
+  }));
+  app.post(
+    "/post-reports/:id/decision",
+    { schema: { tags, params: idParam, body: z.object({ decision: z.enum(["remove", "dismiss"]), reason }) } },
+    async (req) => {
+      await decidePostReport(ctx(req), req.params.id, req.body.decision, req.body.reason);
       return { ok: true };
     },
   );

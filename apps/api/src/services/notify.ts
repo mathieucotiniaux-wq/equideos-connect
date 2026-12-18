@@ -64,6 +64,7 @@ export const EVENTS = {
   help_expired: { push: true, email: false },
   help_moderation: { push: true, email: true },
   crc_help_review: { push: false, email: true },
+  crc_post_reported: { push: false, email: true },
   // Adopt my foal : l'alerte « Poulain orphelin » part même la nuit, hors du plafond des alertes urgentes
   foal_orphan_nearby: { push: true, email: true },
   foal_mare_nearby: { push: true, email: false },
