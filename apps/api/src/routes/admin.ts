@@ -19,7 +19,8 @@ import {
 } from "../services/admin";
 import { decideContest, listContests, listLateCancellations, voidLateCancellation } from "../services/admin-relays";
 import { listHelpForCrc, moderateHelpAsCrc } from "../services/admin-help";
-import { foalRemoveBody, helpModerationBody } from "@equideos/shared";
+import { foalRemoveBody, francoGridBody, helpModerationBody } from "@equideos/shared";
+import { cancelUpcomingFranco, francoOverview, publishFrancoGrid } from "../services/admin-franco";
 import { listFoalForCrc } from "../services/foal/queries";
 import { removeFoal } from "../services/foal/commands";
 
@@ -129,6 +130,14 @@ export const adminRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }
   }));
   app.post("/foals/:id/remove", { schema: { tags, params: idParam, body: foalRemoveBody } }, async (req) => {
     await removeFoal(ctx(req), req.params.id, req.body.reason);
+    return { ok: true };
+  });
+
+  /* Grille de franco : versions datées, les commandes déjà créées gardent leur seuil */
+  app.get("/franco", { schema: { tags } }, async () => francoOverview(db));
+  app.post("/franco", { schema: { tags, body: francoGridBody } }, async (req, reply) => reply.code(201).send(await publishFrancoGrid(ctx(req), req.body)));
+  app.post("/franco/:id/cancel", { schema: { tags, params: idParam, body: z.object({ reason }) } }, async (req) => {
+    await cancelUpcomingFranco(ctx(req), req.params.id, req.body.reason);
     return { ok: true };
   });
 };

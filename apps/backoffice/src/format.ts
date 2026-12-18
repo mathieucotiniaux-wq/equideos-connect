@@ -75,6 +75,8 @@ export const ACTION_LABELS: Record<string, string> = {
   retain: "Réponse retenue",
   unretain: "Sélection levée",
   propose: "Mise en relation proposée",
+  franco_publish: "Nouvelle grille de franco",
+  franco_cancel: "Grille à venir annulée",
   cancel_proposal: "Proposition annulée",
   accept_proposal: "Mise en relation acceptée",
   decline_proposal: "Proposition déclinée",

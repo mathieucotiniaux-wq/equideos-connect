@@ -112,3 +112,22 @@ export const notificationPreferencesBody = z.object({
     .min(1)
     .max(40),
 });
+
+/* Grille de franco (back-office) : nouvelle version, applicable aux commandes créées ensuite. */
+export const FRANCO_MIN_CENTS = 5_000; // 50 € HT
+export const FRANCO_MAX_CENTS = 500_000; // 5 000 € HT
+export const francoGridBody = z.object({
+  /** Premier jour d'application (heure de Paris) : aujourd'hui (tout de suite) ou plus tard. */
+  effectiveFrom: ymdSchema,
+  note: reasonSchema,
+  thresholds: z
+    .array(z.object({ zoneCode: z.string().min(1).max(10), thresholdCents: z.number().int().min(FRANCO_MIN_CENTS).max(FRANCO_MAX_CENTS).nullable() }))
+    .min(1)
+    .max(20),
+  /** Département (« 22 », « 2A », « 971 ») ou code postal complet (« 22600 »), rattaché à une zone. */
+  rules: z
+    .array(z.object({ prefix: z.string().regex(/^(\d{2}|2A|2B|\d{3}|\d{5})$/, "Département ou code postal"), zoneCode: z.string().min(1).max(10) }))
+    .min(1)
+    .max(2000),
+});
+export type FrancoGridBody = z.infer<typeof francoGridBody>;
