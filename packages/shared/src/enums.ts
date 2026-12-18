@@ -41,3 +41,8 @@ export type ProposalRole = (typeof PROPOSAL_ROLES)[number];
 
 export const EXTENSION_STATUSES = ["pending", "accepted", "rejected"] as const;
 export type ExtensionStatus = (typeof EXTENSION_STATUSES)[number];
+
+/** Ma structure (profil) : sert aux alertes « Poulain orphelin », envoyées aux membres qui élèvent. */
+export const PROFILE_ACTIVITIES = ["sport", "leisure", "breeding", "retirement"] as const;
+export type ProfileActivity = (typeof PROFILE_ACTIVITIES)[number];
+export const PROFILE_ACTIVITY_LABELS: Record<ProfileActivity, string> = { sport: "Sport", leisure: "Loisir", breeding: "Élevage", retirement: "Retraite" };

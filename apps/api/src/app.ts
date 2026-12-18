@@ -13,6 +13,7 @@ import { authRoutes } from "./routes/auth";
 import { adminRoutes } from "./routes/admin";
 import { relayRoutes } from "./routes/relays";
 import { helpRoutes } from "./routes/help";
+import { foalRoutes } from "./routes/foal";
 import { memberRoutes } from "./routes/members";
 import { conversationRoutes } from "./routes/conversations";
 import { groupOrderRoutes } from "./routes/group-orders";
@@ -66,6 +67,7 @@ export async function buildApp({ db, logger = true, rateLimit: withRateLimit = t
       await v1.register(conversationRoutes, { db });
       await v1.register(relayRoutes, { db });
       await v1.register(helpRoutes, { db });
+      await v1.register(foalRoutes, { db });
       await v1.register(memberRoutes, { db });
       await v1.register(adminRoutes, { db, prefix: "/admin" });
     },

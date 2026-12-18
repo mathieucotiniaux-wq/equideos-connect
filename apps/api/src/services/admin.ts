@@ -45,7 +45,8 @@ export async function dashboard(db: Db) {
       (SELECT count(*)::int FROM relay_request WHERE status IN ('published','responses_received','selected','confirmed')) AS open_relays,
       (SELECT count(*)::int FROM late_cancellation WHERE voided_at IS NULL AND created_at >= now() - interval '12 months') AS late_cancellations,
       (SELECT count(*)::int FROM help_post WHERE status = 'pending_review' OR (status = 'open' AND review_words IS NOT NULL AND reviewed_at IS NULL)) AS help_queue,
-      (SELECT count(*)::int FROM help_post WHERE status = 'open') AS open_helps`);
+      (SELECT count(*)::int FROM help_post WHERE status = 'open') AS open_helps,
+      (SELECT count(*)::int FROM foal_post WHERE status = 'open') AS open_foals`);
   return {
     pendingAccounts: r!.pending_accounts!,
     openReports: r!.open_reports!,
@@ -58,6 +59,7 @@ export async function dashboard(db: Db) {
     lateCancellations: r!.late_cancellations!,
     helpQueue: r!.help_queue!,
     openHelps: r!.open_helps!,
+    openFoals: r!.open_foals!,
   };
 }
 

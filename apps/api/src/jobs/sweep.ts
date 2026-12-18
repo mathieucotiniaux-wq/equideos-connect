@@ -21,6 +21,7 @@ import { closeOrder, revokePendingProposals } from "../services/group-orders/com
 import { postSystemMessage } from "../services/conversations";
 import { relaySweep, type RelaySweepReport } from "./relay-sweep";
 import { helpSweep, type HelpSweepReport } from "./help-sweep";
+import { foalSweep, type FoalSweepReport } from "./foal-sweep";
 import { activeParticipantIds, computeTotals, loadOrderForUpdate, recompute, type OrderRow } from "../services/group-orders/core";
 
 const DAY = 86_400_000;
@@ -36,6 +37,7 @@ export interface SweepReport {
   terminated: number;
   relay?: RelaySweepReport;
   help?: HelpSweepReport;
+  foal?: FoalSweepReport;
 }
 
 async function ids(db: Db, where: ReturnType<typeof sql>): Promise<string[]> {
@@ -184,6 +186,7 @@ export async function sweep(db: Db, now: Date = new Date()): Promise<SweepReport
   await handleTermination(db, now, r);
   r.relay = await relaySweep(db, now);
   r.help = await helpSweep(db, now);
+  r.foal = await foalSweep(db, now);
   return r;
 }
 

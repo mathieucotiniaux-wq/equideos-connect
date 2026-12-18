@@ -108,6 +108,15 @@ export const helpRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
     await removeHelpPhoto(ctx(req), req.params.id, req.params.photoId);
     return view(req, req.params.id);
   });
+  // Lien commun à toutes les photos d'annonces ; /help-photos reste accepté pour les liens déjà émis.
+  app.get(
+    "/photos/:photoId",
+    { schema: { tags, params: z.object({ photoId: z.uuid() }), querystring: z.object({ e: z.coerce.number(), s: z.string().max(64) }) } },
+    async (req, reply) => {
+      const data = await readHelpPhoto(db, req.params.photoId, req.query.e, req.query.s);
+      return reply.header("content-type", "image/webp").header("cache-control", "private, max-age=3600").header("x-content-type-options", "nosniff").send(data);
+    },
+  );
   app.get(
     "/help-photos/:photoId",
     { schema: { tags, params: z.object({ photoId: z.uuid() }), querystring: z.object({ e: z.coerce.number(), s: z.string().max(64) }) } },

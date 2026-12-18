@@ -19,7 +19,9 @@ import {
 } from "../services/admin";
 import { decideContest, listContests, listLateCancellations, voidLateCancellation } from "../services/admin-relays";
 import { listHelpForCrc, moderateHelpAsCrc } from "../services/admin-help";
-import { helpModerationBody } from "@equideos/shared";
+import { foalRemoveBody, helpModerationBody } from "@equideos/shared";
+import { listFoalForCrc } from "../services/foal/queries";
+import { removeFoal } from "../services/foal/commands";
 
 const idParam = z.object({ id: z.uuid() });
 const tags = ["Back-office CRC"];
@@ -118,6 +120,15 @@ export const adminRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }
   }));
   app.post("/help/:id/moderation", { schema: { tags, params: idParam, body: helpModerationBody } }, async (req) => {
     await moderateHelpAsCrc(ctx(req), req.params.id, req.body.decision, req.body.reason);
+    return { ok: true };
+  });
+
+  /* Adopt my foal : annonces publiées ou closes, retrait avec motif (vente, ou annonce hors sujet) */
+  app.get("/foals", { schema: { tags, querystring: z.object({ state: z.enum(["open", "closed"]).default("open") }) } }, async (req) => ({
+    items: await listFoalForCrc(db, req.query.state),
+  }));
+  app.post("/foals/:id/remove", { schema: { tags, params: idParam, body: foalRemoveBody } }, async (req) => {
+    await removeFoal(ctx(req), req.params.id, req.body.reason);
     return { ok: true };
   });
 };

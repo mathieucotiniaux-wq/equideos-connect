@@ -105,8 +105,11 @@ export function render(event: NotificationEvent, interactionId: string | null, c
         ? t("[CRC] Message signalé (relais)", `Un message a été signalé dans une conversation de relais${at}.`, "/")
         : p.service === "help"
         ? t("[CRC] Message signalé (dépannage)", `Un message a été signalé dans une conversation de dépannage${at}.`, "/")
+        : p.service === "adopt_my_foal"
+        ? t("[CRC] Message signalé (Adopt my foal)", `Un message a été signalé dans une conversation Adopt my foal${at}.`, "/")
         : t(`[CRC] Message signalé ${c.ecCode}`, `Un message a été signalé dans la conversation de la commande groupée${at}.`, "/");
     default:
+      if (event.startsWith("foal_")) return renderFoal(event, interactionId, c);
       return event.startsWith("help_") || event === "crc_help_review" ? renderHelp(event, interactionId, c) : renderRelay(event, interactionId, c);
   }
 }
@@ -220,6 +223,47 @@ function renderHelp(event: NotificationEvent, interactionId: string | null, c: T
       return p.pending
         ? t("[CRC] Annonce à vérifier", `Une ${noun} de dépannage${what}${at} (catégorie Autre) attend votre vérification avant publication.`, "/")
         : t("[CRC] Annonce à vérifier", `Une ${noun} de dépannage${what}${at} contient un mot à vérifier : ${Array.isArray(p.words) ? p.words.join(", ") : ""}.`, "/");
+    default:
+      return t("Équidéos Connect", "Vous avez une nouvelle notification.", "/");
+  }
+}
+
+/** Adopt my foal. Jamais de texte de message : le sens de l'annonce et la commune. */
+function renderFoal(event: NotificationEvent, interactionId: string | null, c: TemplateContext): Rendered {
+  const path = interactionId ? `/adopt/${interactionId}` : "/";
+  const at = c.commune ? ` à ${c.commune}` : "";
+  const p = c.payload;
+  const label = typeof p.label === "string" ? `« ${p.label} »` : "Adopt my foal";
+  const t = (title: string, body: string, to = path): Rendered => ({ title, body, path: to });
+  switch (event) {
+    case "foal_orphan_nearby":
+      return t("Poulain orphelin près de chez vous", `Un poulain orphelin cherche une poulinière${at}. Si votre jument peut l'élever, répondez vite.`);
+    case "foal_mare_nearby":
+      return t("Poulinière à prêter près de chez vous", `Une poulinière qui a perdu son poulain est proposée${at}, près de votre poulain orphelin.`);
+    case "foal_response":
+      return t("Nouvelle réponse à votre annonce", `Un membre a répondu à votre annonce ${label}. Échangez avec lui dans la conversation privée.`);
+    case "foal_proposal":
+      return p.cancelled
+        ? t("Proposition annulée", `La mise en relation qui vous était proposée pour l'annonce ${label}${at} a été annulée.`)
+        : t("Mise en relation proposée", `On vous propose la mise en relation pour l'annonce ${label}${at}. Acceptez-la ou déclinez-la sous 12 heures.`);
+    case "foal_proposal_answer":
+      return p.answer === "accepted"
+        ? t("Mise en relation faite", `Votre proposition pour l'annonce ${label} est acceptée. La suite se passe dans la conversation privée.`)
+        : p.answer === "timeout"
+        ? t("Proposition sans réponse", `Votre proposition pour l'annonce ${label} est restée sans réponse 12 heures. Vous pouvez en proposer une autre.`)
+        : t("Proposition déclinée", `Votre proposition pour l'annonce ${label} n'a pas abouti. Vous pouvez proposer une autre réponse.`);
+    case "foal_message":
+      return t("Nouveau message", `Nouveau message dans une conversation Adopt my foal${at}.`, interactionId && p.responseId ? `${path}/conversation/${String(p.responseId)}` : path);
+    case "foal_reminders":
+      return p.reminder === "proposal"
+        ? t("Une mise en relation vous attend", `On vous a proposé une mise en relation pour l'annonce ${label}${at}. Répondez avant qu'elle ne tombe.`)
+        : t("Votre annonce se termine bientôt", `Votre annonce ${label} se termine dans moins de 12 heures. Prolongez-la si le poulain cherche toujours une poulinière.`);
+    case "foal_closed":
+      return t("Annonce close", `L'annonce ${label}${at} à laquelle vous avez répondu est close.`);
+    case "foal_expired":
+      return t("Annonce expirée", `Votre annonce ${label} a expiré. Vous pouvez la republier depuis la fiche.`);
+    case "foal_moderation":
+      return t("Annonce retirée", `Le service client a retiré votre annonce ${label}. Motif : ${motif(p.reason)}. Pour en parler : ${CRC_PHONE}.`);
     default:
       return t("Équidéos Connect", "Vous avez une nouvelle notification.", "/");
   }

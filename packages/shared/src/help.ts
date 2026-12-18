@@ -168,6 +168,12 @@ const wordRegex = (w: string) => new RegExp(`(^|[^\\p{L}\\p{N}])${w.replace(/[-\
 const BLOCKED = HELP_BLOCKED_WORDS.map((w) => [w, wordRegex(w)] as const);
 const REVIEW = HELP_REVIEW_WORDS.map((w) => [w, wordRegex(w)] as const);
 
+/** Mots d'une liste trouvés dans un texte (mots entiers, sans accents ni majuscules, pluriel en « s » ou « x » compris). */
+export function matchWords(text: string, words: readonly string[]): string[] {
+  const t = normalizeText(text);
+  return words.filter((w) => wordRegex(w).test(t));
+}
+
 /** Mots bloquants et mots à vérifier trouvés dans un texte. « € » compte comme mot à vérifier. */
 export function checkHelpText(text: string): { blocked: string[]; review: string[] } {
   const t = normalizeText(text);

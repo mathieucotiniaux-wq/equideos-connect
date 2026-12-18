@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import * as fc from "fast-check";
 import {
+  allowedFoalActions,
+  checkFoalText,
+  foalDenyReason,
+  type FoalActionContext,
   ACTION_RULES,
   RELAY_ALLOWED_TRANSITIONS,
   allowedRelayActions,
@@ -256,5 +260,26 @@ describe("Se dépanner", () => {
   it("affiche les quantités en français", () => {
     expect(formatQuantity(1, "bag")).toBe("1 sac");
     expect(formatQuantity(2.5, "bale")).toBe("2,5 balles");
+  });
+});
+
+describe("Adopt my foal", () => {
+  const base: FoalActionContext = { status: "open", kind: "orphan", isInitiator: true, myResponse: null, hasProposal: false, canExtend: true };
+  it("une seule proposition à la fois ; l'initiateur ne répond pas à sa propre annonce", () => {
+    expect(allowedFoalActions(base)).toEqual(["edit", "extend", "propose", "cancel"]);
+    expect(foalDenyReason("propose", { ...base, hasProposal: true })).toBe("PROPOSAL_PENDING");
+    expect(foalDenyReason("respond", base)).toBe("NOT_ALLOWED_FOR_ROLE");
+  });
+  it("le répondant proposé accepte ou décline ; une annonce en relation est finale", () => {
+    const r: FoalActionContext = { ...base, isInitiator: false, myResponse: "proposed" };
+    expect(allowedFoalActions(r)).toEqual(["withdraw_response", "accept_proposal", "decline_proposal"]);
+    expect(allowedFoalActions({ ...base, status: "matched" })).toEqual([]);
+    expect(allowedFoalActions({ ...base, status: "expired" })).toEqual(["republish"]);
+    expect(foalDenyReason("extend", { ...base, kind: "mare" })).toBe("CANNOT_EXTEND");
+  });
+  it("refuse les mots de vente", () => {
+    expect(checkFoalText("Pouliche à vendre")).toEqual(["a vendre"]);
+    expect(checkFoalText("Participation 50 €")).toEqual(["€"]);
+    expect(checkFoalText("Jument calme, bonne laitière")).toEqual([]);
   });
 });

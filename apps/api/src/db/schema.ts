@@ -33,6 +33,9 @@ import {
   HELP_RESPONSE_STATUSES,
   HELP_STATUSES,
   HELP_UNITS,
+  FOAL_KINDS,
+  FOAL_RESPONSE_STATUSES,
+  FOAL_STATUSES,
   MAX_ESTIMATE_CENTS,
   PARTICIPATION_STATUSES,
   PROPOSAL_ROLES,
@@ -70,6 +73,9 @@ export const helpCloseReason = pgEnum("help_close_reason", HELP_CLOSE_REASONS);
 export const helpCategory = pgEnum("help_category", HELP_CATEGORIES);
 export const helpUnit = pgEnum("help_unit", HELP_UNITS);
 export const helpResponseStatus = pgEnum("help_response_status", HELP_RESPONSE_STATUSES);
+export const foalKind = pgEnum("foal_kind", FOAL_KINDS);
+export const foalStatus = pgEnum("foal_status", FOAL_STATUSES);
+export const foalResponseStatus = pgEnum("foal_response_status", FOAL_RESPONSE_STATUSES);
 
 /* ───────────── Socle commun ───────────── */
 
@@ -115,10 +121,13 @@ export const profile = pgTable(
     lon: doublePrecision("lon").notNull(),
     approxPoint: pointFrom("lon", "lat"),
     radiusKm: integer("radius_km").notNull().default(30),
+    /** Ma structure : sport, loisir, élevage, retraite (alertes « Poulain orphelin » aux éleveurs). */
+    activities: text("activities").array().notNull().default(sql`'{}'::text[]`),
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },
   (t) => [
     check("profile_radius_km_check", sql`${t.radiusKm} BETWEEN 5 AND 100`),
+    check("profile_activities_check", sql`${t.activities} <@ ARRAY['sport','leisure','breeding','retirement']::text[]`),
     index("profile_point_idx").using("gist", t.approxPoint),
   ],
 );
@@ -652,4 +661,73 @@ export const helpPhoto = pgTable(
     purgedAt: ts("purged_at"),
   },
   (t) => [index("help_photo_interaction_idx").on(t.interactionId, t.position), check("help_photo_purged_check", sql`(${t.purgedAt} IS NULL) OR (${t.data} IS NULL)`)],
+);
+
+/* ───────────── Adopt my foal ───────────── */
+
+/**
+ * Annonce « Poulain orphelin » ou « Poulinière à prêter » : complète l'interaction du socle. Jamais effacée.
+ * L'application s'arrête à la mise en relation (état « matched ») : aucun suivi de l'adoption (décidé le 18/12/2026).
+ */
+export const foalPost = pgTable(
+  "foal_post",
+  {
+    interactionId: uuid("interaction_id").primaryKey().references(() => interaction.id),
+    kind: foalKind("kind").notNull(),
+    status: foalStatus("status").notNull().default("open"),
+    /** Motif d'annulation choisi, ou motif du retrait par le service client. */
+    closeNote: text("close_note"),
+    /** Orphelin : date de naissance ; poulinière : date de la mise bas ou de la perte. */
+    eventDate: date("event_date", { mode: "string" }).notNull(),
+    sex: text("sex"),
+    size: text("size").notNull(),
+    breed: text("breed"),
+    colostrum: text("colostrum"),
+    feeding: text("feeding"),
+    vetFollowed: boolean("vet_followed").notNull().default(false),
+    mareAge: integer("mare_age"),
+    lactating: boolean("lactating").notNull().default(false),
+    nursedBefore: text("nursed_before"),
+    vaccinated: boolean("vaccinated").notNull().default(false),
+    dewormed: boolean("dewormed").notNull().default(false),
+    travel: text("travel").notNull(),
+    maxDistanceKm: integer("max_distance_km").notNull(),
+    description: text("description").notNull(),
+    extendedCount: integer("extended_count").notNull().default(0),
+    matchedResponseId: uuid("matched_response_id").references(() => participation.id),
+    matchedAt: ts("matched_at"),
+    removedBy: uuid("removed_by").references(() => account.id),
+    warningVersion: text("warning_version").notNull(),
+    warningAcceptedAt: ts("warning_accepted_at").notNull(),
+    firstResponseAt: ts("first_response_at"),
+  },
+  (t) => [
+    check("foal_description_check", sql`char_length(${t.description}) BETWEEN 20 AND 500`),
+    check("foal_size_check", sql`${t.size} IN ('small', 'medium', 'large')`),
+    check("foal_travel_check", sql`${t.travel} IN ('i_move', 'other_moves', 'both')`),
+    check("foal_sex_check", sql`${t.sex} IS NULL OR ${t.sex} IN ('male', 'female')`),
+    check("foal_tristate_check", sql`coalesce(${t.colostrum}, 'yes') IN ('yes', 'no', 'unknown') AND coalesce(${t.nursedBefore}, 'yes') IN ('yes', 'no', 'unknown')`),
+    check(
+      "foal_kind_fields_check",
+      sql`(${t.kind} = 'orphan' AND ${t.sex} IS NOT NULL AND ${t.colostrum} IS NOT NULL) OR (${t.kind} = 'mare' AND ${t.lactating} AND ${t.mareAge} IS NOT NULL AND ${t.nursedBefore} IS NOT NULL)`,
+    ),
+    check("foal_matched_check", sql`(${t.status} = 'matched') = (${t.matchedResponseId} IS NOT NULL)`),
+    index("foal_post_status_idx").on(t.status),
+  ],
+);
+
+/** Réponse d'un membre à une annonce Adopt my foal : complète sa participation (socle). */
+export const foalResponse = pgTable(
+  "foal_response",
+  {
+    participationId: uuid("participation_id").primaryKey().references(() => participation.id),
+    status: foalResponseStatus("status").notNull().default("sent"),
+    message: text("message").notNull(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+    proposedAt: ts("proposed_at"),
+    answeredAt: ts("answered_at"),
+    endedAt: ts("ended_at"),
+    endReason: text("end_reason"),
+  },
+  (t) => [check("foal_response_message_check", sql`char_length(${t.message}) BETWEEN 10 AND 500`)],
 );

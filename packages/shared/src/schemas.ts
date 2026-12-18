@@ -107,5 +107,8 @@ export const reportBody = z.object({ reason: reasonSchema });
 
 /* Réglages des notifications */
 export const notificationPreferencesBody = z.object({
-  items: z.array(z.object({ event: z.string().min(1).max(40), push: z.boolean(), email: z.boolean() })).min(1).max(40),
+  items: z
+    .array(z.object({ event: z.string().min(1).max(40), push: z.boolean(), email: z.boolean(), radiusKm: z.number().int().min(20).max(200).optional() }))
+    .min(1)
+    .max(40),
 });

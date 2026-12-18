@@ -24,6 +24,7 @@ import { getOrderView, listMine, listNearby, listSimilar, mapView, myAmountHisto
 import { communesByPostalCode, lookupZone } from "../services/zones";
 import { relayMapItems } from "../services/relays/queries";
 import { helpMapItems } from "../services/help/queries";
+import { foalMapItems } from "../services/foal/queries";
 
 const idParam = z.object({ id: z.uuid() });
 const tags = ["Commander ensemble"];
@@ -126,7 +127,7 @@ export const groupOrderRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, {
       const base = await mapView(db, actor, bbox);
       // Trouver un relais et Se dépanner sur la même carte : un repère par commune, tous services confondus.
       const groups = new Map(base.groups.map((g) => [g.key, { ...g, items: [...g.items] as unknown[] }]));
-      for (const r of [...(await relayMapItems(db, actor, bbox)), ...(await helpMapItems(db, actor, bbox))]) {
+      for (const r of [...(await relayMapItems(db, actor, bbox)), ...(await helpMapItems(db, actor, bbox)), ...(await foalMapItems(db, actor, bbox))]) {
         const g = groups.get(r.key) ?? { key: r.key, commune: r.item.commune, lat: r.lat, lon: r.lon, items: [] };
         g.items.push(r.item);
         groups.set(r.key, g);

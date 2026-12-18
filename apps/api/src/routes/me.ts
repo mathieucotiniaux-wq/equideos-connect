@@ -1,7 +1,7 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
-import { notificationPreferencesBody, postalCodeSchema } from "@equideos/shared";
+import { PROFILE_ACTIVITIES, notificationPreferencesBody, postalCodeSchema } from "@equideos/shared";
 import { account, notification, profile } from "../db/schema";
 import type { Db } from "../db/client";
 import { AppError, unauthorized } from "../lib/errors";
@@ -16,7 +16,7 @@ export const meRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) =
   app.get("/me", { schema: { tags: ["Compte"] } }, async (req) => {
     if (!req.auth) throw unauthorized();
     const [row] = await db
-      .select({ email: account.email, status: account.status, roles: account.roles, pseudo: profile.pseudo, bio: profile.bio, postalCode: profile.postalCode, radiusKm: profile.radiusKm })
+      .select({ email: account.email, status: account.status, roles: account.roles, pseudo: profile.pseudo, bio: profile.bio, postalCode: profile.postalCode, radiusKm: profile.radiusKm, activities: profile.activities })
       .from(account)
       .innerJoin(profile, eq(profile.accountId, account.id))
       .where(eq(account.id, req.auth.accountId));
@@ -25,12 +25,18 @@ export const meRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) =
 
   app.patch(
     "/me/profile",
-    { schema: { tags: ["Compte"], body: z.object({ bio: z.string().trim().max(500).optional(), postalCode: postalCodeSchema.optional(), radiusKm: z.number().int().min(5).max(100).optional() }) } },
+    { schema: { tags: ["Compte"], body: z.object({ bio: z.string().trim().max(500).optional(), postalCode: postalCodeSchema.optional(), radiusKm: z.number().int().min(5).max(100).optional(),
+          /** Ma structure : sport, loisir, élevage, retraite. */
+          activities: z.array(z.enum(PROFILE_ACTIVITIES)).max(4).optional(),
+        }),
+      },
+    },
     async (req) => {
       const actor = requireMember(req);
       const patch: Partial<typeof profile.$inferInsert> = { updatedAt: new Date() };
       if (req.body.bio !== undefined) patch.bio = req.body.bio || null;
       if (req.body.radiusKm !== undefined) patch.radiusKm = req.body.radiusKm;
+      if (req.body.activities !== undefined) patch.activities = [...new Set(req.body.activities)];
       if (req.body.postalCode !== undefined) {
         const c = await findCommuneByPostalCode(db, req.body.postalCode);
         if (!c) throw new AppError(422, "COMMUNE_NOT_FOUND", "Code postal inconnu.");

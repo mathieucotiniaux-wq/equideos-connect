@@ -78,6 +78,13 @@
       "when": 1797587496889,
       "tag": "0010_help_photo",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797589357490,
+      "tag": "0011_adopt_my_foal",
+      "breakpoints": true
     }
   ]
 }
