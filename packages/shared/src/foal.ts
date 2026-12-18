@@ -96,7 +96,7 @@ export const FOAL_PROPOSAL_HOURS = 12; // le répondant accepte la proposition s
 export const FOAL_PROPOSAL_REMINDER_HOURS = 6; // relance au répondant 6 h après la proposition
 export const FOAL_ALERT_RADIUS_KM = 200; // rayon par défaut des alertes, réglable de 20 à 200 km
 export const FOAL_ALERT_RADIUS_MIN_KM = 20;
-export const FOAL_MAX_OPEN_PER_KIND = 2; // annonces ouvertes par membre et par sens
+export const FOAL_MAX_OPEN_PER_KIND = 3; // annonces ouvertes par membre et par sens
 export const FOAL_MAX_PHOTOS = 3; // les deux sens ; effacées à la fermeture
 export const FOAL_WARNING_VERSION = "2026-12-adopt-my-foal-v1";
 

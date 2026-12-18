@@ -71,15 +71,14 @@ async function people() {
 }
 
 describe("publication", () => {
-  it("refuse la vente et les dates hors limites ; 2 annonces publiées par sens", async () => {
+  it("refuse la vente et les dates hors limites ; 3 annonces publiées par sens", async () => {
     const { lou } = await people();
     await expect(cmd.createFoal(c(lou), orphan({ description: "Pouliche à vendre, née samedi, bon modèle pour le sport." }))).rejects.toMatchObject({ code: "FOAL_FORBIDDEN" });
     await expect(cmd.createFoal(c(lou), mare({ description: "Jument en lait disponible, prix à discuter selon la durée." }))).rejects.toMatchObject({ code: "FOAL_FORBIDDEN" });
     await expect(cmd.createFoal(c(lou), orphan({ eventDate: "2026-12-04" }))).rejects.toMatchObject({ code: "FOAL_TOO_OLD" });
     await expect(cmd.createFoal(c(lou), mare({ eventDate: "2026-12-13" }))).rejects.toMatchObject({ code: "MARE_TOO_LATE" });
     await expect(cmd.createFoal(c(lou), orphan({ eventDate: "2027-01-05" }))).rejects.toMatchObject({ code: "DATE_FUTURE" });
-    await cmd.createFoal(c(lou), orphan());
-    await cmd.createFoal(c(lou), orphan());
+    for (let i = 0; i < 3; i++) await cmd.createFoal(c(lou), orphan());
     await expect(cmd.createFoal(c(lou), orphan())).rejects.toMatchObject({ code: "FOAL_LIMIT" });
     // Tout membre peut publier dans les deux sens, éleveur ou non.
     await expect(cmd.createFoal(c(lou), mare())).resolves.toMatchObject({ id: expect.any(String) });
