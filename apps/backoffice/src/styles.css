@@ -91,7 +91,7 @@ textarea { resize: vertical; }
 .badge-green { background: var(--green-soft); color: var(--green); }
 .badge-red { background: var(--red-soft); color: var(--red); }
 .badge-blue { background: var(--blue-soft); color: var(--blue); }
-.badge-teal { background: #E3F2F1; color: #1E7F79; }
+.badge-teal { background: #E3F2F1; color: #1E7F79; border-left: 3px solid #2CA9A1; }
 
 .report blockquote { margin: 10px 0 14px; padding: 10px 14px; border-left: 4px solid var(--red); background: var(--bg); border-radius: 0 8px 8px 0; white-space: pre-wrap; }
 

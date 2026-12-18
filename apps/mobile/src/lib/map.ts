@@ -3,7 +3,7 @@
  * Le même style sert sur le web (maplibre-gl) et sur mobile (MapLibre natif).
  */
 import type { FoalSummary, HelpSummary, OrderSummary, RelaySummary } from "./types";
-import { colors } from "./theme";
+import { colors, inkOn } from "./theme";
 
 export const IGN_ATTRIBUTION = "© IGN – Géoplateforme";
 
@@ -52,7 +52,7 @@ export function markerLook(g: MapGroup): { background: string; text: string; rin
   const services = [...new Set(g.items.map((i) => i.service))];
   if (services.length > 1) return { background: "#FFFFFF", text: colors.ink, ring: [SERVICE_COLORS[services[0]!], SERVICE_COLORS[services[1]!]] };
   const only = services[0] ?? "group_order";
-  return { background: SERVICE_COLORS[only], text: only === "group_order" ? colors.ink : "#FFFFFF", ring: null };
+  return { background: SERVICE_COLORS[only], text: inkOn(SERVICE_COLORS[only]), ring: null };
 }
 
 /** « Saint-Caradec (22) : 2 commandes groupées, 1 demande de relais, 1 annonce de dépannage » */

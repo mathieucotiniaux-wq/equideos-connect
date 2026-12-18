@@ -27,7 +27,7 @@ import {
   type RelayResponseStatus,
   type RelayStatus,
 } from "@equideos/shared";
-import { colors, fonts, space } from "../lib/theme";
+import { colors, fonts, inkOn, readable, space } from "../lib/theme";
 
 export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
   const body = <View style={styles.inner}>{children}</View>;
@@ -64,11 +64,11 @@ export function Button({ label, onPress, kind = "primary", disabled, busy, color
   const off = disabled || busy;
   const tint =
     color && kind === "primary"
-      ? { box: { backgroundColor: color }, text: { color: "#FFFFFF" } }
+      ? { box: { backgroundColor: color }, text: { color: inkOn(color) } }
       : color && kind === "secondary"
-        ? { box: { borderColor: color }, text: { color } }
+        ? { box: { borderColor: color }, text: { color: readable(color) } }
         : color && kind === "link"
-          ? { box: null, text: { color } }
+          ? { box: null, text: { color: readable(color) } }
           : { box: null, text: null };
   return (
     <Pressable
@@ -78,7 +78,7 @@ export function Button({ label, onPress, kind = "primary", disabled, busy, color
       style={({ pressed }) => [styles.button, styles[`button_${kind}`], tint.box, off && { opacity: 0.5 }, pressed && { opacity: 0.8 }]}
     >
       {busy ? (
-        <ActivityIndicator color={kind === "primary" ? "#fff" : (color ?? colors.orangeText)} />
+        <ActivityIndicator color={kind === "primary" ? (color ? inkOn(color) : "#fff") : readable(color ?? colors.orange)} />
       ) : (
         <Text style={[styles.buttonText, styles[`buttonText_${kind}`], tint.text]}>{label}</Text>
       )}
@@ -182,7 +182,7 @@ export function FoalStatusBadge({ status, proposal }: { status: FoalStatus; prop
   const label = status === "open" && proposal ? "Mise en relation proposée" : FOAL_STATUS_LABELS[status];
   return (
     <View style={[styles.badge, { backgroundColor: grey ? "#EEF0F2" : colors.tealSoft }]}>
-      <Text style={[styles.badgeText, { color: grey ? colors.muted : colors.teal }]}>{label}</Text>
+      <Text style={[styles.badgeText, { color: grey ? colors.muted : colors.tealText }]}>{label}</Text>
     </View>
   );
 }

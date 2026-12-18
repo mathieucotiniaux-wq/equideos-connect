@@ -78,7 +78,7 @@ export default function Notifications() {
                       accessibilityRole="radio"
                       accessibilityState={{ checked: p.radiusKm === r }}
                       onPress={() => save.mutate({ ...p, radiusKm: r })}
-                      style={[styles.radius, p.radiusKm === r && { backgroundColor: colors.tealSoft, borderColor: colors.teal, color: colors.teal, fontWeight: "700" }]}
+                      style={[styles.radius, p.radiusKm === r && { backgroundColor: colors.tealSoft, borderColor: colors.teal, color: colors.tealText, fontWeight: "700" }]}
                     >
                       {r} km
                     </Text>

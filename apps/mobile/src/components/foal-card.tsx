@@ -21,7 +21,7 @@ export function FoalCard({ foal: f }: { foal: FoalSummary }) {
     <Pressable accessibilityRole="button" accessibilityLabel={`${FOAL_KIND_LABELS[f.kind]} à ${f.commune}`} onPress={() => router.push(`/adopt/${f.id}`)}>
       <Card accent={colors.teal}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-          <P small style={{ fontWeight: "700", color: colors.teal, flex: 1 }}>
+          <P small style={{ fontWeight: "700", color: colors.tealText, flex: 1 }}>
             Adopt my foal · {FOAL_KIND_LABELS[f.kind]}
           </P>
           {urgent ? <UrgentBadge /> : null}

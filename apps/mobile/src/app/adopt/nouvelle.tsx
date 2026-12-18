@@ -47,7 +47,7 @@ function Choice<T extends string>({ options, value, onChange, label }: { options
           onPress={() => onChange(o)}
           style={[chip, value === o && { backgroundColor: colors.tealSoft, borderColor: colors.teal }]}
         >
-          <Text style={{ color: value === o ? colors.teal : colors.ink, fontWeight: value === o ? "700" : "400", fontSize: fonts.small }}>{label(o)}</Text>
+          <Text style={{ color: value === o ? colors.tealText : colors.ink, fontWeight: value === o ? "700" : "400", fontSize: fonts.small }}>{label(o)}</Text>
         </Pressable>
       ))}
     </View>

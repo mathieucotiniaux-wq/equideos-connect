@@ -110,7 +110,7 @@ export default function FicheFoal() {
       refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => void q.refetch()} />}
     >
       <View style={{ gap: 4 }}>
-        <P small style={{ color: colors.teal, fontWeight: "700" }}>Adopt my foal · {FOAL_KIND_LABELS[f.kind]}</P>
+        <P small style={{ color: colors.tealText, fontWeight: "700" }}>Adopt my foal · {FOAL_KIND_LABELS[f.kind]}</P>
         <Title>{foalHeadline(f)}</Title>
         <P muted>
           {f.commune}
@@ -123,7 +123,7 @@ export default function FicheFoal() {
         <P muted>
           {f.initiator.isMe ? "Votre annonce" : "Publiée par "}
           {!f.initiator.isMe ? (
-            <Text style={{ color: colors.teal, fontWeight: "700", textDecorationLine: "underline" }} accessibilityRole="link" onPress={() => router.push(`/membre/${encodeURIComponent(f.initiator.pseudo)}`)}>
+            <Text style={{ color: colors.tealText, fontWeight: "700", textDecorationLine: "underline" }} accessibilityRole="link" onPress={() => router.push(`/membre/${encodeURIComponent(f.initiator.pseudo)}`)}>
               {f.initiator.pseudo}
             </Text>
           ) : null}
@@ -227,7 +227,7 @@ export default function FicheFoal() {
             <Card key={x.id} accent={x.status === "proposed" || x.status === "matched" ? colors.teal : undefined}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                 <Text
-                  style={{ color: colors.teal, fontWeight: "700", fontSize: fonts.body, textDecorationLine: "underline" }}
+                  style={{ color: colors.tealText, fontWeight: "700", fontSize: fonts.body, textDecorationLine: "underline" }}
                   accessibilityRole="link"
                   onPress={() => router.push(`/membre/${encodeURIComponent(x.pseudo)}`)}
                 >

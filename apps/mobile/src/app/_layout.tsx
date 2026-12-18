@@ -2,10 +2,18 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
+import { Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ApiError } from "../lib/api";
 import { AuthProvider } from "../lib/auth";
 import { colors } from "../lib/theme";
+
+// Sur le web, la page est en français : sans cela, Chrome la croit en anglais et propose de la « traduire »,
+// ce qui abîme des mots (« seau » devenu « eau »).
+if (Platform.OS === "web" && typeof document !== "undefined") {
+  document.documentElement.lang = "fr";
+  document.documentElement.setAttribute("translate", "no");
+}
 
 export default function RootLayout() {
   const [client] = useState(

@@ -7,14 +7,15 @@ import { OrdersMap } from "../../components/orders-map";
 import { ErrorText, Loading, P } from "../../components/ui";
 import { api } from "../../lib/api";
 import { bboxAround, FRANCE_BOUNDS, normalizeBbox, type Bbox, type MapResponse } from "../../lib/map";
-import { colors, fonts, space } from "../../lib/theme";
+import { colors, fonts, inkOn, space } from "../../lib/theme";
 
 const SERVICES = [
-  { label: "Commander ensemble", color: colors.orange, active: true },
-  { label: "Trouver un relais", color: colors.green, active: true },
-  { label: "Se dépanner", color: colors.blue, active: true },
-  { label: "Adopt my foal", color: colors.teal, active: true },
-];
+  { key: "group_order", label: "Commander ensemble", color: colors.orange },
+  { key: "relay", label: "Trouver un relais", color: colors.green },
+  { key: "help", label: "Se dépanner", color: colors.blue },
+  { key: "adopt_my_foal", label: "Adopt my foal", color: colors.teal },
+] as const;
+type ServiceKey = (typeof SERVICES)[number]["key"];
 
 /**
  * Carte multi-services. Positions approximatives : un repère par commune, jamais d'adresse.
@@ -24,6 +25,8 @@ export default function Carte() {
   const [bbox, setBbox] = useState<Bbox | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [asList, setAsList] = useState(false);
+  /** Service choisi dans la légende ; null = tous. */
+  const [only, setOnly] = useState<ServiceKey | null>(null);
 
   // Premier appel : un cadre large sur la France pour obtenir le centre du membre, puis le cadre réel de la carte.
   const request = normalizeBbox(bbox ?? FRANCE_BOUNDS);
@@ -39,7 +42,13 @@ export default function Carte() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q.data !== undefined]);
 
-  const groups = q.data?.groups ?? [];
+  const groups = useMemo(
+    () =>
+      (q.data?.groups ?? [])
+        .map((g) => (only ? { ...g, items: g.items.filter((i) => i.service === only) } : g))
+        .filter((g) => g.items.length > 0),
+    [q.data, only],
+  );
   const group = groups.find((g) => g.key === selected) ?? null;
   const total = groups.reduce((n, g) => n + g.items.length, 0);
 
@@ -47,15 +56,33 @@ export default function Carte() {
     <SafeAreaView style={styles.screen} edges={["left", "right"]}>
       <View style={styles.legend}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(1), paddingHorizontal: space(2) }}>
-          {SERVICES.map((s) => (
-            <View key={s.label} style={[styles.chip, !s.active && { opacity: 0.55 }]} accessibilityLabel={`${s.label}${s.active ? "" : ", bientôt"}`}>
-              <View style={[styles.dot, { backgroundColor: s.color }]} />
-              <Text style={styles.chipText}>
-                {s.label}
-                {s.active ? "" : " · bientôt"}
-              </Text>
-            </View>
-          ))}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: only === null }}
+            onPress={() => setOnly(null)}
+            style={[styles.chip, only === null && styles.chipOn]}
+          >
+            <Text style={[styles.chipText, only === null && styles.chipTextOn]}>Tout</Text>
+          </Pressable>
+          {SERVICES.map((s) => {
+            const on = only === s.key;
+            return (
+              <Pressable
+                key={s.key}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={`Afficher seulement ${s.label}`}
+                onPress={() => {
+                  setSelected(null);
+                  setOnly(on ? null : s.key);
+                }}
+                style={[styles.chip, on && { backgroundColor: s.color, borderColor: s.color }]}
+              >
+                <View style={[styles.dot, { backgroundColor: on ? inkOn(s.color) : s.color }]} />
+                <Text style={[styles.chipText, on && styles.chipTextOn, on && { color: inkOn(s.color) }]}>{s.label}</Text>
+              </Pressable>
+            );
+          })}
         </ScrollView>
       </View>
 
@@ -121,7 +148,9 @@ const styles = StyleSheet.create({
   legend: { paddingVertical: space(1), borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.background },
   chip: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: space(1.5), height: 32, borderRadius: 16, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
   dot: { width: 10, height: 10, borderRadius: 5 },
+  chipOn: { backgroundColor: colors.ink, borderColor: colors.ink },
   chipText: { fontSize: fonts.small, color: colors.ink },
+  chipTextOn: { color: "#FFFFFF", fontWeight: "700" },
   panel: { backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.border, padding: space(2), gap: space(1) },
   panelHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space(1) },
   panelTitle: { fontSize: fonts.body, fontWeight: "700", color: colors.ink },
