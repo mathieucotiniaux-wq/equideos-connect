@@ -1,3 +1,4 @@
+import { decideReviewReport, listReviewReports } from "../services/reviews";
 import { decidePostReport, listPostReports } from "../services/post-reports";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
@@ -92,6 +93,19 @@ export const adminRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }
     { schema: { tags, params: idParam, body: z.object({ decision: z.enum(["remove", "dismiss"]), reason }) } },
     async (req) => {
       await decidePostReport(ctx(req), req.params.id, req.body.decision, req.body.reason);
+      return { ok: true };
+    },
+  );
+
+  /* Avis signalés par la personne visée */
+  app.get("/review-reports", { schema: { tags, querystring: z.object({ state: z.enum(["open", "handled"]).default("open") }) } }, async (req) => ({
+    items: await listReviewReports(db, { open: req.query.state === "open" }),
+  }));
+  app.post(
+    "/review-reports/:id/decision",
+    { schema: { tags, params: idParam, body: z.object({ decision: z.enum(["hide", "dismiss"]), reason }) } },
+    async (req) => {
+      await decideReviewReport(ctx(req), req.params.id, req.body.decision, req.body.reason);
       return { ok: true };
     },
   );

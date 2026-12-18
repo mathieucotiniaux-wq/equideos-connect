@@ -165,6 +165,31 @@ export interface PublicProfile {
   memberSince: string;
   isMe: boolean;
   counters: TrustCounters;
+  reviews: PublicReview[];
+}
+
+/* Avis entre membres */
+export interface PublicReview {
+  id: string;
+  service: "relay" | "help" | "adopt_my_foal";
+  serviceLabel: string;
+  author: string;
+  body: string;
+  publishedAt: string;
+  reply: { body: string; at: string } | null;
+  canReply: boolean;
+  canReport: boolean;
+  reported: boolean;
+}
+export interface PendingReview {
+  interactionId: string;
+  service: "relay" | "help" | "adopt_my_foal";
+  serviceLabel: string;
+  subject: { id: string; pseudo: string };
+  commune: string;
+  endedAt: string;
+  deadlineAt: string;
+  theyWrote: boolean;
 }
 
 /* Se dépanner */

@@ -5,7 +5,7 @@ import { Button, Card, EquideosLink, Loading, P, Screen, SectionLabel, Title } f
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { colors } from "../../lib/theme";
-import type { FoalSummary, HelpSummary, OrderSummary, RelaySummary, TodoItem } from "../../lib/types";
+import type { FoalSummary, HelpSummary, OrderSummary, PendingReview, RelaySummary, TodoItem } from "../../lib/types";
 
 const TODO_LABELS: Record<TodoItem["kind"], string> = {
   declare_placed: "Passez votre commande puis déclarez-la",
@@ -18,6 +18,8 @@ const TODO_LABELS: Record<TodoItem["kind"], string> = {
 /** Accueil : bloc « À faire », puis les quatre services présentés à égalité. */
 export default function Accueil() {
   const { state } = useAuth();
+  const reviews = useQuery({ queryKey: ["reviews-pending"], queryFn: () => api<{ items: PendingReview[] }>("/v1/reviews/pending") });
+  const reviewCount = reviews.data?.items.length ?? 0;
   const todo = useQuery({ queryKey: ["todo"], queryFn: () => api<{ items: TodoItem[] }>("/v1/me/todo") });
   const nearby = useQuery({ queryKey: ["group-orders", "nearby"], queryFn: () => api<{ items: OrderSummary[] }>("/v1/group-orders?scope=nearby") });
   const relaysNearby = useQuery({ queryKey: ["relays", "nearby"], queryFn: () => api<{ items: RelaySummary[] }>("/v1/relays?scope=nearby") });
@@ -56,7 +58,7 @@ export default function Accueil() {
     <Screen>
       <Title>Bonjour {pseudo}</Title>
       {todo.isLoading ? <Loading /> : null}
-      {todo.data?.items.length || relayTodo.length || helpTodo.length || foalTodo.length ? (
+      {todo.data?.items.length || relayTodo.length || helpTodo.length || foalTodo.length || reviewCount ? (
         <Card accent={colors.orange}>
           <SectionLabel>À faire</SectionLabel>
           {todo.data?.items.map((t) => (
@@ -71,6 +73,9 @@ export default function Accueil() {
           {foalTodo.map((t) => (
             <Button key={`foal-${t.id}`} kind="link" color={colors.teal} label={t.label} onPress={() => router.push(`/adopt/${t.id}`)} />
           ))}
+          {reviewCount ? (
+            <Button kind="link" label={reviewCount > 1 ? `${reviewCount} avis à laisser` : `Un avis à laisser à ${reviews.data!.items[0]!.subject.pseudo}`} onPress={() => router.push("/avis")} />
+          ) : null}
         </Card>
       ) : null}
 

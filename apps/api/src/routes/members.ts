@@ -5,9 +5,10 @@ import type { Db } from "../db/client";
 import { AppError } from "../lib/errors";
 import { requireMember } from "../plugins/auth";
 import { trustCounters } from "../services/relays/core";
+import { listMemberReviews } from "../services/reviews";
 
 /**
- * Profil public d'un membre : pseudo, commune, ancienneté et compteurs factuels sur 12 mois.
+ * Profil public d'un membre : pseudo, commune, ancienneté et compteurs factuels sur 12 mois et avis publiés (36 mois).
  * Jamais de nom, de téléphone, de n° client ni de note globale. Invisible (404) en cas de blocage.
  */
 export const memberRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) => {
@@ -26,6 +27,7 @@ export const memberRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db 
       memberSince: new Date(p.since).toISOString().slice(0, 7),
       isMe: p.id === me,
       counters: (await trustCounters(db, [p.id], new Date())).get(p.id)!,
+      reviews: await listMemberReviews(db, p.id, me),
     };
   });
 };

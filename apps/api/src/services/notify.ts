@@ -76,6 +76,12 @@ export const EVENTS = {
   foal_closed: { push: true, email: false },
   foal_expired: { push: true, email: true },
   foal_moderation: { push: true, email: true },
+  // Avis entre membres
+  review_received: { push: true, email: false },
+  review_published: { push: true, email: false },
+  review_replied: { push: true, email: false },
+  review_hidden: { push: false, email: true },
+  crc_review_reported: { push: false, email: true },
 } as const;
 export type NotificationEvent = keyof typeof EVENTS;
 

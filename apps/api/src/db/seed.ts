@@ -10,6 +10,7 @@ import { postHelpMessage } from "../services/help/conversation";
 import { addHelpPhoto } from "../services/help/photos";
 import * as foals from "../services/foal/commands";
 import { postFoalMessage } from "../services/foal/conversation";
+import { writeReview } from "../services/reviews";
 import sharp from "sharp";
 import { createDb } from "./client";
 import { seedReference } from "./reference";
@@ -242,9 +243,23 @@ await foals.proposeFoal({ ...actor("Sarah_L"), now: hoursAgo(167) }, f3.id, f3a.
 await foals.acceptFoalProposal({ ...actor("Yann_K"), now: hoursAgo(166) }, f3.id);
 await postFoalMessage({ ...actor("Sarah_L"), now: hoursAgo(100) }, f3.id, f3a.responseId, "Ça y est, elle l'a accepté ce matin. Merci encore !");
 
+// Avis : Sarah et Yann ont écrit tous les deux (publiés) ; Claire a un avis à laisser à Lou, qui a déjà écrit le sien ;
+// Sarah a un avis à laisser à Yann pour la mise en relation Adopt my foal.
+await writeReview({ ...actor("Sarah_L"), now: hoursAgo(140) }, h6.id, ids["Yann_K"]!, "Venu à l'heure avec son plateau, très arrangeant. Je recommande.");
+await writeReview({ ...actor("Yann_K"), now: hoursAgo(120) }, h6.id, ids["Sarah_L"]!, "Enrubanné de bonne qualité, et Sarah a même aidé au chargement. Merci !");
+const h7 = await helps.createHelp({ ...actor("Lou_22"), now: hoursAgo(80) }, {
+  kind: "request", category: "bedding", product: "Copeaux de bois", quantity: 3, unit: "bundle", urgent: false,
+  description: "Ma livraison de litière est repoussée, il me faut de quoi tenir le week-end.", postalCode: "22600", communeInsee: "22283", acceptWarning: true,
+});
+const h7a = await helps.respondHelp({ ...actor("Claire_M"), now: hoursAgo(78) }, h7.id, { message: "J'ai trois ballots d'avance, passez quand vous voulez.", quantity: 3 });
+await helps.retainHelpResponse({ ...actor("Lou_22"), now: hoursAgo(77) }, h7.id, h7a.responseId);
+await helps.resolveHelp({ ...actor("Lou_22"), now: hoursAgo(50) }, h7.id);
+await writeReview({ ...actor("Lou_22"), now: hoursAgo(30) }, h7.id, ids["Claire_M"]!, "Disponible tout de suite et ballots bien secs. Un vrai dépannage, merci Claire !");
+await writeReview({ ...actor("Yann_K"), now: hoursAgo(90) }, f3.id, ids["Sarah_L"]!, "Très bon suivi, Sarah donne des nouvelles du poulain chaque semaine.");
+
 // Deux inscriptions en attente de validation par le CRC.
 for (const [pseudo, postalCode, firstName, lastName] of [["Julie_T", "22600", "Julie", "Tanguy"], ["Thomas_B", "56300", "Thomas", "Briand"]] as const)
   await register(db, { email: `${pseudo.toLowerCase().replace(/[^a-z0-9]/g, "")}@demo.equideos.test`, password: PASSWORD, pseudo, firstName, lastName, postalCode, birthDate: "1990-03-21", acceptTerms: true });
 
-console.log(`Démo prête : ${MEMBERS.length} membres + 1 compte CRC, 4 commandes, 5 demandes de relais, 6 annonces de dépannage, 3 annonces Adopt my foal. Mot de passe : ${PASSWORD}`);
+console.log(`Démo prête : ${MEMBERS.length} membres + 1 compte CRC, 4 commandes, 5 demandes de relais, 7 annonces de dépannage, 3 annonces Adopt my foal, 4 avis. Mot de passe : ${PASSWORD}`);
 await client.end();

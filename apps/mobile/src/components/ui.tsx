@@ -90,7 +90,7 @@ export function Field({ label, help, error, ...props }: TextInputProps & { label
   return (
     <View style={{ marginBottom: space(2) }}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput accessibilityLabel={label} placeholderTextColor={colors.muted} style={[styles.input, error ? { borderColor: colors.danger } : null]} {...props} />
+      <TextInput accessibilityLabel={label} placeholderTextColor={colors.muted} style={[styles.input, props.multiline ? { minHeight: 96, textAlignVertical: "top" } : null, error ? { borderColor: colors.danger } : null]} {...props} />
       {help ? <P small muted>{help}</P> : null}
       {error ? <ErrorText>{error}</ErrorText> : null}
     </View>

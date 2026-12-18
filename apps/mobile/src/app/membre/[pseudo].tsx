@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
+import { ReviewList } from "../../components/review-list";
 import { TrustCountersView } from "../../components/trust-counters";
 import { Card, ErrorState, Loading, P, Screen, SectionLabel, Title } from "../../components/ui";
 import { api } from "../../lib/api";
@@ -9,7 +10,7 @@ import type { PublicProfile } from "../../lib/types";
 
 const month = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" });
 
-/** Profil public : pseudo, commune, ancienneté, compteurs sur 12 mois. Jamais le nom ni le téléphone. */
+/** Profil public : pseudo, commune, ancienneté, compteurs sur 12 mois, avis sur 36 mois. Jamais le nom ni le téléphone. */
 export default function Membre() {
   const { pseudo } = useLocalSearchParams<{ pseudo: string }>();
   const q = useQuery({ queryKey: ["member", pseudo], queryFn: () => api<PublicProfile>(`/v1/members/${encodeURIComponent(pseudo)}`) });
@@ -37,6 +38,11 @@ export default function Membre() {
       <TrustCountersView c={p.counters} />
       <P small muted>
         Des faits, pas une note : l'app ne classe pas ses membres. Une annulation justifiée (urgence vétérinaire…) peut être retirée par le service client.
+      </P>
+      <SectionLabel>Avis {p.reviews.length ? `(${p.reviews.length})` : ""}</SectionLabel>
+      <ReviewList reviews={p.reviews} pseudo={p.pseudo} />
+      <P small muted>
+        Seuls les membres qui ont réalisé un échange ensemble peuvent se laisser un avis. Les avis restent 36 mois.
       </P>
     </Screen>
   );

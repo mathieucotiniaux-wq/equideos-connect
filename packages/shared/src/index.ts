@@ -9,3 +9,4 @@ export * from "./schemas";
 export * from "./relay";
 export * from "./help";
 export * from "./foal";
+export * from "./reviews";

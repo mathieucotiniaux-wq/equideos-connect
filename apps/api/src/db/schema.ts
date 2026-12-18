@@ -518,6 +518,45 @@ export const interactionReport = pgTable(
   ],
 );
 
+/**
+ * Avis entre les deux membres d'un échange abouti (relais réalisé, dépannage résolu, mise en relation Adopt my foal).
+ * Texte court sans note. Publié quand les deux ont écrit (published_at) ou à deadline_at ; visible 36 mois.
+ */
+export const review = pgTable(
+  "review",
+  {
+    id: id(),
+    interactionId: uuid("interaction_id").notNull().references(() => interaction.id),
+    authorId: uuid("author_id").notNull().references(() => account.id),
+    subjectId: uuid("subject_id").notNull().references(() => account.id),
+    body: text("body").notNull(),
+    createdAt: createdAt(),
+    /** Fin de la période d'écriture (fin de l'échange + 14 jours) : l'avis est publié à cette date au plus tard. */
+    deadlineAt: ts("deadline_at").notNull(),
+    /** Renseigné quand les deux membres ont écrit : publication anticipée. */
+    publishedAt: ts("published_at"),
+    replyBody: text("reply_body"),
+    replyAt: ts("reply_at"),
+    reportedAt: ts("reported_at"),
+    reportReason: text("report_reason"),
+    reportHandledAt: ts("report_handled_at"),
+    reportHandledBy: uuid("report_handled_by").references(() => account.id),
+    /** hidden : masqué par le CRC ; dismissed : signalement classé sans suite. */
+    reportDecision: text("report_decision"),
+    hiddenAt: ts("hidden_at"),
+    hiddenReason: text("hidden_reason"),
+  },
+  (t) => [
+    uniqueIndex("review_once_idx").on(t.interactionId, t.authorId, t.subjectId),
+    index("review_subject_idx").on(t.subjectId),
+    index("review_reported_idx").on(t.reportedAt).where(sql`reported_at IS NOT NULL AND report_handled_at IS NULL`),
+    check("review_body_check", sql`char_length(${t.body}) BETWEEN 10 AND 300`),
+    check("review_reply_check", sql`${t.replyBody} IS NULL OR char_length(${t.replyBody}) BETWEEN 10 AND 300`),
+    check("review_not_self_check", sql`${t.authorId} <> ${t.subjectId}`),
+    check("review_decision_check", sql`${t.reportDecision} IS NULL OR ${t.reportDecision} IN ('hidden', 'dismissed')`),
+  ],
+);
+
 /* ───────────── Trouver un relais ───────────── */
 
 export const relayRequest = pgTable(

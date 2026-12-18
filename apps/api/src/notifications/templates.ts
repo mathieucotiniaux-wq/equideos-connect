@@ -108,6 +108,18 @@ export function render(event: NotificationEvent, interactionId: string | null, c
         : p.service === "adopt_my_foal"
         ? t("[CRC] Message signalé (Adopt my foal)", `Un message a été signalé dans une conversation Adopt my foal${at}.`, "/")
         : t(`[CRC] Message signalé ${c.ecCode}`, `Un message a été signalé dans la conversation de la commande groupée${at}.`, "/");
+    case "review_received": {
+      const until = typeof p.deadline === "string" ? ` avant le ${formatShortFr(new Date(p.deadline))}` : "";
+      return t("Un membre vous a laissé un avis", `Laissez le vôtre${until} : les deux avis seront publiés ensemble. Sinon, le sien sera publié à cette date.`, "/avis");
+    }
+    case "review_published":
+      return t("Vos avis sont publiés", "Vous avez écrit tous les deux : les avis de votre échange sont maintenant visibles sur vos profils.", "/profil");
+    case "review_replied":
+      return t("Réponse à votre avis", "Le membre à qui vous avez laissé un avis y a répondu sur son profil.", "/");
+    case "review_hidden":
+      return t("Votre avis a été masqué", `Le service client a masqué un avis que vous aviez laissé. Motif : ${motif(p.reason)}. Pour en parler : ${CRC_PHONE}.`, "/");
+    case "crc_review_reported":
+      return t("[CRC] Avis signalé", "Un membre a signalé un avis laissé sur son profil.", "/");
     case "crc_post_reported": {
       const svc = p.service === "relay" ? "de relais" : p.service === "help" ? "de dépannage" : "Adopt my foal";
       return t(`[CRC] Annonce signalée (${svc})`, `Une annonce ${svc}${at} a été signalée. Motif : ${typeof p.reason === "string" ? p.reason : "non précisé"}.`, "/");

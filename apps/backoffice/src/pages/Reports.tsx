@@ -31,6 +31,21 @@ const SERVICE: Record<string, { label: string; tone: "orange" | "green" | "blue"
   adopt_my_foal: { label: "Adopt my foal", tone: "teal", to: "/adopt-my-foal" },
 };
 
+interface ReviewReport {
+  id: string;
+  serviceLabel: string;
+  service: string;
+  body: string;
+  reply: string | null;
+  reportReason: string;
+  reportedAt: string;
+  handledAt: string | null;
+  decision: "hidden" | "dismissed" | null;
+  hiddenReason: string | null;
+  author: { id: string; pseudo: string };
+  subject: { id: string; pseudo: string };
+}
+
 interface Report {
   id: string;
   createdAt: string;
@@ -56,6 +71,15 @@ export function ReportsPage() {
       api(`/v1/admin/post-reports/${v.id}/decision`, { method: "POST", body: { decision: v.decision, reason: v.reason } }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["post-reports"] });
+      void qc.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
+  const reviews = useQuery({ queryKey: ["review-reports", state], queryFn: () => api<{ items: ReviewReport[] }>(`/v1/admin/review-reports?state=${state}`) });
+  const decideReview = useMutation({
+    mutationFn: (v: { id: string; decision: "hide" | "dismiss"; reason: string }) =>
+      api(`/v1/admin/review-reports/${v.id}/decision`, { method: "POST", body: { decision: v.decision, reason: v.reason } }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["review-reports"] });
       void qc.invalidateQueries({ queryKey: ["dashboard"] });
     },
   });
@@ -113,6 +137,39 @@ export function ReportsPage() {
                   <p className="small muted">Une demande de relais ne se retire pas d'ici : appelez les membres concernés, puis classez le signalement.</p>
                 ) : null}
                 <ReasonAction label="Classer sans suite" placeholder="Ex. annonce conforme" busy={decidePost.isPending} onSubmit={(reason) => decidePost.mutate({ id: r.id, decision: "dismiss", reason })} />
+              </div>
+            ) : null}
+          </article>
+        );
+      })}
+
+      <h2>Avis signalés</h2>
+      <p className="muted">Seule la personne visée par un avis peut le signaler. Masquer l'avis prévient son auteur avec votre motif.</p>
+      <ErrorBox error={reviews.error ?? decideReview.error} />
+      {reviews.data && reviews.data.items.length === 0 ? <p className="muted">{state === "open" ? "Aucun avis signalé à traiter." : "Aucun avis signalé traité."}</p> : null}
+      {reviews.data?.items.map((r) => {
+        const svc = SERVICE[r.service] ?? SERVICE.relay!;
+        return (
+          <article key={r.id} className="card report">
+            <header className="row between">
+              <span>
+                <Badge tone={svc.tone}>{r.serviceLabel}</Badge> Signalé par <strong>{r.subject.pseudo}</strong> le {dateTime(r.reportedAt)}
+              </span>
+              {r.decision ? <Badge tone={r.decision === "hidden" ? "red" : "neutral"}>{r.decision === "hidden" ? "Avis masqué" : "Classé sans suite"}</Badge> : null}
+            </header>
+            <p className="small">Motif du signalement : {r.reportReason}</p>
+            <blockquote>
+              <p className="small muted">
+                Avis de <Link to={`/comptes/${r.author.id}`}>{r.author.pseudo}</Link> sur <Link to={`/comptes/${r.subject.id}`}>{r.subject.pseudo}</Link>
+              </p>
+              {r.body}
+              {r.reply ? <p className="small muted">Réponse : {r.reply}</p> : null}
+            </blockquote>
+            {r.handledAt && r.hiddenReason ? <p className="small muted">Motif du masquage : {r.hiddenReason}</p> : null}
+            {!r.handledAt ? (
+              <div className="actions">
+                <ReasonAction label="Masquer l'avis" placeholder="Ex. propos sans lien avec l'échange" danger busy={decideReview.isPending} onSubmit={(reason) => decideReview.mutate({ id: r.id, decision: "hide", reason })} />
+                <ReasonAction label="Classer sans suite" placeholder="Ex. avis factuel" busy={decideReview.isPending} onSubmit={(reason) => decideReview.mutate({ id: r.id, decision: "dismiss", reason })} />
               </div>
             ) : null}
           </article>

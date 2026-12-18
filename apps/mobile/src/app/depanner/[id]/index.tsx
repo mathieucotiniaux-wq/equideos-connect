@@ -1,4 +1,5 @@
 import { ReportPost } from "../../../components/report-post";
+import { ReviewPrompt } from "../../../components/review-prompt";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -352,6 +353,7 @@ export default function FicheDepannage() {
       ) : null}
 
       {error && !panel ? <ErrorText>{error}</ErrorText> : null}
+      <ReviewPrompt interactionId={h.id} color={colors.blue} />
       {!h.initiator.isMe ? <ReportPost postId={h.id} /> : null}
       <P small muted>
         Entraide entre membres : l'app met en relation, sans prix ni paiement, et ne garantit pas les produits. Médicaments, vermifuges, soins et animaux sont interdits ; signalez toute annonce suspecte au service client.
