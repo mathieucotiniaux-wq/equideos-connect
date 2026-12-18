@@ -249,5 +249,7 @@ export const RELAY_NOTIFICATION_EVENTS = [
   /** Toujours envoyées : elles changent un engagement déjà pris. */
   { event: "relay_cancelled", label: "Demande annulée", locked: true },
   { event: "relay_backed_out", label: "Mon relais se désiste", locked: true },
+  { event: "relay_contest_decided", label: "Décision du service client sur une contestation", locked: true },
+  { event: "relay_late_voided", label: "Annulation retirée de mon compteur", locked: true },
 ] as const satisfies readonly { event: string; label: string; locked?: boolean }[];
 export type RelayNotificationEvent = (typeof RELAY_NOTIFICATION_EVENTS)[number]["event"];

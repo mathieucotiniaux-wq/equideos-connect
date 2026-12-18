@@ -8,7 +8,7 @@ import { statusTone, type AccountRow } from "./Accounts";
 
 interface AccountDetail extends AccountRow {
   identity: { lastName: string | null; firstName: string | null; phone: string | null; customerNumber: string | null; customerVerified: boolean } | null;
-  counts: { orders: number; openReportsAgainst: number; blockedBy: number };
+  counts: { orders: number; openReportsAgainst: number; blockedBy: number; relaysDone: number; lateCancellations: number };
   history: HistoryEntry[];
   allowedDecisions: AccountStatus[];
 }
@@ -101,6 +101,12 @@ export function AccountDetailPage() {
               <dl>
                 <dt>Commandes groupées</dt>
                 <dd>{a.counts.orders}</dd>
+                <dt>Relais réalisés (12 mois)</dt>
+                <dd>{a.counts.relaysDone}</dd>
+                <dt>Annulations de dernière minute (12 mois)</dt>
+                <dd>
+                  {a.counts.lateCancellations > 0 ? <Link to="/relais?onglet=annulations">{a.counts.lateCancellations}</Link> : 0}
+                </dd>
                 <dt>Signalements en cours contre ses messages</dt>
                 <dd>{a.counts.openReportsAgainst}</dd>
                 <dt>Bloqué par</dt>

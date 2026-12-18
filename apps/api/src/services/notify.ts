@@ -51,6 +51,8 @@ export const EVENTS = {
   relay_expired: { push: true, email: false },
   relay_cancelled: { push: true, email: true },
   relay_backed_out: { push: true, email: true },
+  relay_contest_decided: { push: true, email: true },
+  relay_late_voided: { push: false, email: true },
   crc_relay_contested: { push: false, email: true },
 } as const;
 export type NotificationEvent = keyof typeof EVENTS;

@@ -154,3 +154,12 @@ export interface RelayConversationSummary {
   unread: number;
   lastMessage: { preview: string | null; system: boolean; at: string } | null;
 }
+
+export interface PublicProfile {
+  pseudo: string;
+  bio: string | null;
+  commune: string;
+  memberSince: string;
+  isMe: boolean;
+  counters: TrustCounters;
+}

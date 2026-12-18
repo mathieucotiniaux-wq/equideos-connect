@@ -495,6 +495,10 @@ export const relayRequest = pgTable(
     doneAt: ts("done_at"),
     contestedAt: ts("contested_at"),
     contestReason: text("contest_reason"),
+    /** Décision du CRC sur la contestation : « upheld » (réalisé maintenu) ou « overturned » (clôturé sans déclaration). */
+    contestDecision: text("contest_decision"),
+    contestResolvedAt: ts("contest_resolved_at"),
+    contestResolvedBy: uuid("contest_resolved_by").references(() => account.id),
     cancelReason: text("cancel_reason"),
     firstResponseAt: ts("first_response_at"),
   },

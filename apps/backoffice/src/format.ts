@@ -55,6 +55,22 @@ export const ACTION_LABELS: Record<string, string> = {
   propose_role: "Rôle proposé",
   revoke_role: "Proposition de rôle retirée",
   answer_role: "Réponse à une proposition de rôle",
+  respond: "Réponse à une demande de relais",
+  edit_response: "Réponse modifiée",
+  withdraw_response: "Réponse retirée",
+  decline: "Candidat retenu qui décline",
+  select: "Candidat retenu",
+  unselect: "Sélection annulée",
+  confirm: "Relais confirmé",
+  confirm_timeout: "Confirmation non reçue à temps",
+  back_out: "Désistement du relais",
+  declare_done: "Relais déclaré réalisé",
+  report_absent: "Relais déclaré absent",
+  contest: "Contestation du relais",
+  close_undeclared: "Clôture sans déclaration",
+  update_key_fields: "Créneaux ou lieu modifiés",
+  late_cancellation_voided: "Annulation retirée du compteur",
+  contest_decision: "Décision sur une contestation de relais",
 };
 
 /** Libellé d'un statut quel que soit son type (compte, commande, participation). */

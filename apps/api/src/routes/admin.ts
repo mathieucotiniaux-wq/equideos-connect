@@ -17,6 +17,7 @@ import {
   listReports,
   setCustomerVerified,
 } from "../services/admin";
+import { decideContest, listContests, listLateCancellations, voidLateCancellation } from "../services/admin-relays";
 
 const idParam = z.object({ id: z.uuid() });
 const tags = ["Back-office CRC"];
@@ -86,4 +87,26 @@ export const adminRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }
   app.get("/group-orders/:id", { schema: { tags, params: idParam, querystring: z.object({ reason }) } }, async (req) =>
     getOrderForCrc(ctx(req), req.params.id, req.query.reason),
   );
+
+  /* Trouver un relais */
+  app.get("/relays/contests", { schema: { tags, querystring: z.object({ state: z.enum(["open", "handled"]).default("open") }) } }, async (req) => ({
+    items: await listContests(db, { open: req.query.state === "open" }),
+  }));
+  app.post(
+    "/relays/:id/contest-decision",
+    { schema: { tags, params: idParam, body: z.object({ decision: z.enum(["upheld", "overturned"]), reason }) } },
+    async (req) => {
+      await decideContest(ctx(req), req.params.id, req.body.decision, req.body.reason);
+      return { ok: true };
+    },
+  );
+  app.get(
+    "/late-cancellations",
+    { schema: { tags, querystring: z.object({ include_voided: z.enum(["true", "false"]).default("false").transform((v) => v === "true"), account_id: z.uuid().optional() }) } },
+    async (req) => ({ items: await listLateCancellations(db, { includeVoided: req.query.include_voided, accountId: req.query.account_id }) }),
+  );
+  app.post("/late-cancellations/:id/void", { schema: { tags, params: idParam, body: z.object({ reason }) } }, async (req) => {
+    await voidLateCancellation(ctx(req), req.params.id, req.body.reason);
+    return { ok: true };
+  });
 };

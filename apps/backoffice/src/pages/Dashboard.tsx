@@ -10,6 +10,9 @@ export interface Dashboard {
   orderingOrders: number;
   forcedClosed: number;
   members: number;
+  openContests: number;
+  openRelays: number;
+  lateCancellations: number;
 }
 
 export function DashboardPage() {
@@ -26,6 +29,9 @@ export function DashboardPage() {
           <Tile n={d.openOrders} label="Commandes ouvertes" to="/commandes" />
           <Tile n={d.orderingOrders} label="Commandes en cours" to="/commandes?statut=ordering" />
           <Tile n={d.forcedClosed} label="Clôtures forcées" to="/commandes?statut=completed" />
+          <Tile n={d.openContests} label="Contestations de relais" to="/relais" urgent={d.openContests > 0} />
+          <Tile n={d.openRelays} label="Demandes de relais en cours" to="/relais" />
+          <Tile n={d.lateCancellations} label="Annulations de dernière minute (12 mois)" to="/relais?onglet=annulations" />
           <Tile n={d.members} label="Membres validés" to="/comptes?statut=validated" />
         </div>
       ) : null}

@@ -168,6 +168,12 @@ function renderRelay(event: NotificationEvent, interactionId: string | null, c: 
       return t("Demande de relais annulée", `La demande de relais${at}${from} a été annulée.${p.reason ? ` Motif : ${motif(p.reason)}.` : ""}`);
     case "relay_backed_out":
       return t("Votre relais se désiste", `Votre relais${at}${from} s'est désisté. Motif : ${motif(p.reason)}. La demande est de nouveau ouverte.`);
+    case "relay_contest_decided":
+      return p.decision === "overturned"
+        ? t("Contestation acceptée", `Le service client a examiné le relais${at} : il ne compte pas comme réalisé. Motif : ${motif(p.reason)}.`)
+        : t("Contestation examinée", `Le service client a examiné le relais${at} : il reste déclaré réalisé. Motif : ${motif(p.reason)}.`);
+    case "relay_late_voided":
+      return t("Annulation retirée de votre compteur", `Le service client a retiré une annulation de dernière minute de votre profil. Motif : ${motif(p.reason)}.`, "/profil");
     case "crc_relay_contested":
       return t("[CRC] Relais contesté", `Un relais${at} déclaré réalisé est contesté. Motif : ${motif(p.reason)}.`, "/");
     default:

@@ -119,9 +119,45 @@ const c3 = await relays.respond({ ...actor("Elsa_V"), now: ago(400) }, r3.id, { 
 await relays.selectResponse({ ...actor("Nina_R"), now: ago(300) }, r3.id, c3.responseId);
 await relays.confirm({ ...actor("Elsa_V"), now: ago(250) }, r3.id);
 
+// Relais passé, déclaré réalisé par Paul puis contesté par Hugo (back-office : contestations).
+const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000);
+const r4 = await relays.createRelay({ ...actor("Paul_G"), now: hoursAgo(120) }, {
+  postalCode: "22530",
+  tasks: ["feed_water"],
+  description: "Donner le grain du soir à mon cheval de retraite, il est au box.",
+  horseCount: 1,
+  experience: "any",
+  slots: [at(-3, "18:00", "18:30")],
+  acceptWarning: true,
+});
+const c4 = await relays.respond({ ...actor("Hugo.B"), now: hoursAgo(110) }, r4.id, { message: "Je passe tous les soirs devant, pas de souci." });
+await relays.selectResponse({ ...actor("Paul_G"), now: hoursAgo(109) }, r4.id, c4.responseId);
+await relays.confirm({ ...actor("Hugo.B"), now: hoursAgo(108) }, r4.id);
+await relays.declareDone({ ...actor("Paul_G"), now: hoursAgo(40) }, r4.id);
+await relays.contest({ ...actor("Hugo.B"), now: hoursAgo(20) }, r4.id, "Paul m'a appelé pour annuler la veille, je ne suis pas venu.");
+/** Créneau d'une demi-heure qui commence dans `h` heures (heure pleine). */
+const inHours = (h: number) => {
+  const st = new Date(Math.ceil((Date.now() + h * 3_600_000) / 3_600_000) * 3_600_000);
+  return { date: parisYmd(st), start: parisHm(st), end: parisHm(new Date(st.getTime() + 30 * 60_000)) };
+};
+// Désistement de dernière minute de Yann sur une demande de Sarah (back-office : annulations).
+const r5 = await relays.createRelay({ ...actor("Sarah_L"), now: hoursAgo(30) }, {
+  postalCode: "56300",
+  tasks: ["paddock"],
+  description: "Rentrer ma jument du pré le soir, licol accroché à la barrière.",
+  horseCount: 1,
+  experience: "comfortable",
+  slots: [inHours(6)],
+  acceptWarning: true,
+});
+const c5 = await relays.respond({ ...actor("Yann_K"), now: hoursAgo(28) }, r5.id, { message: "Je peux le faire en rentrant du travail." });
+await relays.selectResponse({ ...actor("Sarah_L"), now: hoursAgo(27) }, r5.id, c5.responseId);
+await relays.confirm({ ...actor("Yann_K"), now: hoursAgo(26) }, r5.id);
+await relays.backOut(actor("Yann_K"), r5.id, "Ma fille est malade, je ne peux pas me déplacer.");
+
 // Deux inscriptions en attente de validation par le CRC.
 for (const [pseudo, postalCode, firstName, lastName] of [["Julie_T", "22600", "Julie", "Tanguy"], ["Thomas_B", "56300", "Thomas", "Briand"]] as const)
   await register(db, { email: `${pseudo.toLowerCase().replace(/[^a-z0-9]/g, "")}@demo.equideos.test`, password: PASSWORD, pseudo, firstName, lastName, postalCode, birthDate: "1990-03-21", acceptTerms: true });
 
-console.log(`Démo prête : ${MEMBERS.length} membres + 1 compte CRC, 4 commandes, 3 demandes de relais. Mot de passe : ${PASSWORD}`);
+console.log(`Démo prête : ${MEMBERS.length} membres + 1 compte CRC, 4 commandes, 5 demandes de relais. Mot de passe : ${PASSWORD}`);
 await client.end();

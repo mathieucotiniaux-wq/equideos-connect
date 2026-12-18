@@ -65,7 +65,12 @@ export default function FicheRelais() {
       <View style={{ gap: 4 }}>
         <Title>Relais à {r.commune}</Title>
         <P muted>
-          {r.initiator.isMe ? "Votre demande" : `Demandé par ${r.initiator.pseudo}`}
+          {r.initiator.isMe ? "Votre demande" : "Demandé par "}
+          {!r.initiator.isMe ? (
+            <Text style={{ color: colors.green, fontWeight: "700", textDecorationLine: "underline" }} accessibilityRole="link" onPress={() => router.push(`/membre/${encodeURIComponent(r.initiator.pseudo)}`)}>
+              {r.initiator.pseudo}
+            </Text>
+          ) : null}
           {r.distanceKm !== null && !r.initiator.isMe ? ` · à ${r.distanceKm} km` : ""}
         </P>
         <View style={{ flexDirection: "row", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
@@ -150,7 +155,13 @@ export default function FicheRelais() {
           {r.responses?.map((x) => (
             <Card key={x.id}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                <P style={{ fontWeight: "700" }}>{x.pseudo}</P>
+                <Text
+                  style={{ color: colors.green, fontWeight: "700", fontSize: fonts.body, textDecorationLine: "underline" }}
+                  accessibilityRole="link"
+                  onPress={() => router.push(`/membre/${encodeURIComponent(x.pseudo)}`)}
+                >
+                  {x.pseudo}
+                </Text>
                 <ResponseBadge status={x.status} />
               </View>
               <Counters c={x.counters} />

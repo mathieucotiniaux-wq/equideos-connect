@@ -14,6 +14,7 @@ import { audit } from "./audit";
 import { hideMessage } from "./conversations";
 import { loadOrder } from "./group-orders/core";
 import { notify } from "./notify";
+import { trustCounters } from "./relays/core";
 
 export function assertCrc(actor: Actor) {
   if (!isCrc(actor)) throw new AppError(403, "CRC_ONLY", "Réservé au service client Équidéos.");
@@ -39,7 +40,10 @@ export async function dashboard(db: Db) {
       (SELECT count(*)::int FROM group_order WHERE status IN ('seeking','franco_reached')) AS open_orders,
       (SELECT count(*)::int FROM group_order WHERE status = 'ordering') AS ordering_orders,
       (SELECT count(*)::int FROM group_order WHERE status = 'completed' AND forced_closed_at IS NOT NULL) AS forced_closed,
-      (SELECT count(*)::int FROM account WHERE status = 'validated') AS members`);
+      (SELECT count(*)::int FROM account WHERE status = 'validated') AS members,
+      (SELECT count(*)::int FROM relay_request WHERE contested_at IS NOT NULL AND contest_resolved_at IS NULL) AS open_contests,
+      (SELECT count(*)::int FROM relay_request WHERE status IN ('published','responses_received','selected','confirmed')) AS open_relays,
+      (SELECT count(*)::int FROM late_cancellation WHERE voided_at IS NULL AND created_at >= now() - interval '12 months') AS late_cancellations`);
   return {
     pendingAccounts: r!.pending_accounts!,
     openReports: r!.open_reports!,
@@ -47,6 +51,9 @@ export async function dashboard(db: Db) {
     orderingOrders: r!.ordering_orders!,
     forcedClosed: r!.forced_closed!,
     members: r!.members!,
+    openContests: r!.open_contests!,
+    openRelays: r!.open_relays!,
+    lateCancellations: r!.late_cancellations!,
   };
 }
 
@@ -120,10 +127,11 @@ export async function getAccount(db: Db, id: string) {
   }>(sql`SELECT last_name, first_name, phone, customer_number_enc, customer_verified_at FROM private_identity WHERE account_id = ${id}`);
   const [counts] = await db.execute<{ orders: number; open_reports_against: number; blocked_by: number }>(sql`
     SELECT
-      (SELECT count(DISTINCT interaction_id)::int FROM participation WHERE account_id = ${id}) AS orders,
+      (SELECT count(DISTINCT pa.interaction_id)::int FROM participation pa JOIN group_order go ON go.interaction_id = pa.interaction_id WHERE pa.account_id = ${id}) AS orders,
       (SELECT count(*)::int FROM message_report r JOIN conversation_message m ON m.id = r.message_id
          WHERE m.author_id = ${id} AND r.handled_at IS NULL) AS open_reports_against,
       (SELECT count(*)::int FROM block WHERE blocked_id = ${id}) AS blocked_by`);
+  const trust = (await trustCounters(db, [id], new Date())).get(id)!;
   return {
     ...row,
     identity: identity
@@ -135,7 +143,7 @@ export async function getAccount(db: Db, id: string) {
           customerVerified: identity.customer_verified_at !== null,
         }
       : null,
-    counts: { orders: counts!.orders, openReportsAgainst: counts!.open_reports_against, blockedBy: counts!.blocked_by },
+    counts: { orders: counts!.orders, openReportsAgainst: counts!.open_reports_against, blockedBy: counts!.blocked_by, ...trust },
     history: await auditFor(db, "account", id),
   };
 }
