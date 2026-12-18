@@ -1,4 +1,4 @@
-# Démo complète sur un ordinateur : docker compose -f infra/demo/docker-compose.yml up --build
+# Démo complète sur un ordinateur : COMPOSE_BAKE=false docker compose -f infra/demo/docker-compose.yml up --build
 #   Application  http://localhost:8081      Back-office  http://localhost:5173
 #   Courriels    http://localhost:8025      (rien ne part réellement)
 # Remettre la démo à zéro (données fraîches) : docker compose -f infra/demo/docker-compose.yml down -v, puis up.
