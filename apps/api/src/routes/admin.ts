@@ -18,6 +18,8 @@ import {
   setCustomerVerified,
 } from "../services/admin";
 import { decideContest, listContests, listLateCancellations, voidLateCancellation } from "../services/admin-relays";
+import { listHelpForCrc, moderateHelpAsCrc } from "../services/admin-help";
+import { helpModerationBody } from "@equideos/shared";
 
 const idParam = z.object({ id: z.uuid() });
 const tags = ["Back-office CRC"];
@@ -107,6 +109,15 @@ export const adminRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }
   );
   app.post("/late-cancellations/:id/void", { schema: { tags, params: idParam, body: z.object({ reason }) } }, async (req) => {
     await voidLateCancellation(ctx(req), req.params.id, req.body.reason);
+    return { ok: true };
+  });
+
+  /* Se dépanner : file de modération */
+  app.get("/help", { schema: { tags, querystring: z.object({ state: z.enum(["queue", "open", "closed"]).default("queue") }) } }, async (req) => ({
+    items: await listHelpForCrc(db, req.query.state),
+  }));
+  app.post("/help/:id/moderation", { schema: { tags, params: idParam, body: helpModerationBody } }, async (req) => {
+    await moderateHelpAsCrc(ctx(req), req.params.id, req.body.decision, req.body.reason);
     return { ok: true };
   });
 };

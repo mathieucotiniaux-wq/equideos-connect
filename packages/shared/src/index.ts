@@ -7,3 +7,4 @@ export * from "./money";
 export * from "./state-machine";
 export * from "./schemas";
 export * from "./relay";
+export * from "./help";

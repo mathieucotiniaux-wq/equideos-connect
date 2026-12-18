@@ -9,6 +9,7 @@ import {
   boolean,
   check,
   customType,
+  date,
   doublePrecision,
   index,
   integer,
@@ -26,6 +27,12 @@ import {
   ACCOUNT_STATUSES,
   EXTENSION_STATUSES,
   GROUP_ORDER_STATUSES,
+  HELP_CATEGORIES,
+  HELP_CLOSE_REASONS,
+  HELP_KINDS,
+  HELP_RESPONSE_STATUSES,
+  HELP_STATUSES,
+  HELP_UNITS,
   MAX_ESTIMATE_CENTS,
   PARTICIPATION_STATUSES,
   PROPOSAL_ROLES,
@@ -56,6 +63,12 @@ export const extensionStatus = pgEnum("extension_status", EXTENSION_STATUSES);
 export const relayStatus = pgEnum("relay_status", RELAY_STATUSES);
 export const relayResponseStatus = pgEnum("relay_response_status", RELAY_RESPONSE_STATUSES);
 export const relayExperience = pgEnum("relay_experience", RELAY_EXPERIENCES);
+export const helpKind = pgEnum("help_kind", HELP_KINDS);
+export const helpStatus = pgEnum("help_status", HELP_STATUSES);
+export const helpCloseReason = pgEnum("help_close_reason", HELP_CLOSE_REASONS);
+export const helpCategory = pgEnum("help_category", HELP_CATEGORIES);
+export const helpUnit = pgEnum("help_unit", HELP_UNITS);
+export const helpResponseStatus = pgEnum("help_response_status", HELP_RESPONSE_STATUSES);
 
 /* ───────────── Socle commun ───────────── */
 
@@ -562,4 +575,59 @@ export const lateCancellation = pgTable(
     check("late_cancellation_kind_check", sql`${t.kind} IN ('initiator_cancel', 'relay_back_out')`),
     index("late_cancellation_account_idx").on(t.accountId, t.createdAt),
   ],
+);
+
+/* ───────────── Se dépanner ───────────── */
+
+/** Annonce de dépannage (demande ou offre) : complète l'interaction du socle. Jamais effacée. */
+export const helpPost = pgTable(
+  "help_post",
+  {
+    interactionId: uuid("interaction_id").primaryKey().references(() => interaction.id),
+    kind: helpKind("kind").notNull(),
+    status: helpStatus("status").notNull(),
+    closeReason: helpCloseReason("close_reason"),
+    /** Motif choisi à l'annulation (plus besoin, indisponible, autre) ou motif de la modération. */
+    closeNote: text("close_note"),
+    category: helpCategory("category").notNull(),
+    product: text("product").notNull(),
+    quantity: doublePrecision("quantity").notNull(),
+    unit: helpUnit("unit").notNull(),
+    description: text("description"),
+    dlc: date("dlc", { mode: "string" }),
+    sealed: boolean("sealed").notNull().default(false),
+    urgent: boolean("urgent").notNull().default(false),
+    /** Dernier jour choisi (heure de Paris) ; l'échéance réelle est interaction.deadline_at (jamais après la DLC). */
+    deadlineDay: date("deadline_day", { mode: "string" }).notNull(),
+    extendedAt: ts("extended_at"),
+    /** Mots à vérifier trouvés à la publication ou à la modification : l'annonce passe dans la file du CRC. */
+    reviewWords: text("review_words").array(),
+    reviewedAt: ts("reviewed_at"),
+    reviewedBy: uuid("reviewed_by").references(() => account.id),
+    warningVersion: text("warning_version").notNull(),
+    warningAcceptedAt: ts("warning_accepted_at").notNull(),
+    firstResponseAt: ts("first_response_at"),
+  },
+  (t) => [
+    check("help_product_check", sql`char_length(${t.product}) BETWEEN 3 AND 80`),
+    check("help_quantity_check", sql`${t.quantity} > 0`),
+    check("help_closed_check", sql`(${t.status} = 'closed') = (${t.closeReason} IS NOT NULL)`),
+    index("help_post_status_idx").on(t.status),
+  ],
+);
+
+/** Réponse d'un membre à une annonce : complète sa participation (socle). */
+export const helpResponse = pgTable(
+  "help_response",
+  {
+    participationId: uuid("participation_id").primaryKey().references(() => participation.id),
+    status: helpResponseStatus("status").notNull().default("sent"),
+    message: text("message").notNull(),
+    quantity: doublePrecision("quantity"),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+    retainedAt: ts("retained_at"),
+    endedAt: ts("ended_at"),
+    endReason: text("end_reason"),
+  },
+  (t) => [check("help_response_message_check", sql`char_length(${t.message}) BETWEEN 10 AND 500`)],
 );

@@ -7,11 +7,8 @@ import {
   RELAY_CONFIRM_HOURS,
   RELAY_EXCLUDED_HINTS,
   RELAY_MAX_OPEN,
-  RELAY_URGENT_ALERTS_PER_DAY,
   RELAY_URGENT_HOURS,
   RELAY_WARNING_VERSION,
-  parisYmd,
-  startOfParisDay,
   type CreateRelayBody,
   type RelayResponseBody,
   type UpdateRelayBody,
@@ -21,6 +18,7 @@ import type { Tx } from "../../db/client";
 import { AppError } from "../../lib/errors";
 import { crcAccounts, notify } from "../notify";
 import { findCommuneByPostalCode } from "../zones";
+import { urgentRecipients } from "../proximity";
 import {
   activeResponses,
   activeSlots,
@@ -113,22 +111,10 @@ export async function createRelay(c: Ctx, body: CreateRelayBody): Promise<{ id: 
 
     // Besoin urgent : alerte de proximité aux membres qui l'ont activée, dans leur rayon, au plus 3 par jour.
     if (slots[0]!.startsAt.getTime() - now.getTime() < RELAY_URGENT_HOURS * HOUR) {
-      const dayStart = startOfParisDay(parisYmd(now));
-      const recipients = await tx.execute<{ id: string }>(sql`
-        SELECT p.account_id AS id FROM profile p
-        JOIN account a ON a.id = p.account_id AND a.status = 'validated'
-        JOIN interaction i ON i.id = ${id}
-        JOIN notification_preference np ON np.account_id = p.account_id AND np.service = 'relay'
-          AND np.event = 'relay_urgent_nearby' AND (np.push OR np.email)
-        WHERE p.account_id <> ${c.actor.accountId}
-          AND ST_DWithin(p.approx_point, i.approx_point, p.radius_km * 1000)
-          AND NOT EXISTS (SELECT 1 FROM block b WHERE (b.blocker_id = p.account_id AND b.blocked_id = ${c.actor.accountId})
-                                                 OR (b.blocker_id = ${c.actor.accountId} AND b.blocked_id = p.account_id))
-          AND (SELECT count(*) FROM notification n WHERE n.account_id = p.account_id AND n.event = 'relay_urgent_nearby'
-                 AND n.created_at >= ${dayStart.toISOString()}::timestamptz) < ${RELAY_URGENT_ALERTS_PER_DAY}`);
+      const recipients = await urgentRecipients(tx, id, c.actor.accountId, "relay", "relay_urgent_nearby", now);
       await notify(
         tx,
-        recipients.map((r) => r.id),
+        recipients,
         "relay_urgent_nearby",
         { interactionId: id, payload: { firstSlotAt: slots[0]!.startsAt.toISOString() }, dedupe: (a) => `relay:urgent:${id}:${a}` },
       );

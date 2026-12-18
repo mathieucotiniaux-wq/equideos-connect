@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { account, notification, notificationPreference } from "../db/schema";
 import type { Tx } from "../db/client";
-import { MEMBER_NOTIFICATION_EVENTS, RELAY_NOTIFICATION_EVENTS } from "@equideos/shared";
+import { HELP_NOTIFICATION_EVENTS, MEMBER_NOTIFICATION_EVENTS, RELAY_NOTIFICATION_EVENTS } from "@equideos/shared";
 
 /** Événements de Commander ensemble et canal par défaut (voir la spécification). */
 export const EVENTS = {
@@ -54,16 +54,28 @@ export const EVENTS = {
   relay_contest_decided: { push: true, email: true },
   relay_late_voided: { push: false, email: true },
   crc_relay_contested: { push: false, email: true },
+  // Se dépanner
+  help_urgent_nearby: { push: false, email: false }, // alerte de proximité : seulement si le membre l'active
+  help_message: { push: true, email: false },
+  help_response: { push: true, email: false },
+  help_retained: { push: true, email: false },
+  help_reminders: { push: true, email: false },
+  help_closed: { push: true, email: false },
+  help_expired: { push: true, email: false },
+  help_moderation: { push: true, email: true },
+  crc_help_review: { push: false, email: true },
 } as const;
 export type NotificationEvent = keyof typeof EVENTS;
 
-export type PreferenceService = "group_order" | "relay";
-const CATALOG = { group_order: MEMBER_NOTIFICATION_EVENTS, relay: RELAY_NOTIFICATION_EVENTS } as const;
+export type PreferenceService = "group_order" | "relay" | "help";
+export const PREFERENCE_SERVICES = ["group_order", "relay", "help"] as const;
+const CATALOG = { group_order: MEMBER_NOTIFICATION_EVENTS, relay: RELAY_NOTIFICATION_EVENTS, help: HELP_NOTIFICATION_EVENTS } as const;
 const LOCKED = new Set<string>(
-  [...MEMBER_NOTIFICATION_EVENTS, ...RELAY_NOTIFICATION_EVENTS].filter((e) => "locked" in e && e.locked).map((e) => e.event),
+  [...MEMBER_NOTIFICATION_EVENTS, ...RELAY_NOTIFICATION_EVENTS, ...HELP_NOTIFICATION_EVENTS].filter((e) => "locked" in e && e.locked).map((e) => e.event),
 );
 /** Service dont dépend le réglage d'un événement. */
-const serviceOf = (event: string): PreferenceService => (event.startsWith("relay_") ? "relay" : "group_order");
+const serviceOf = (event: string): PreferenceService =>
+  event.startsWith("relay_") ? "relay" : event.startsWith("help_") ? "help" : "group_order";
 
 /** Réglages effectifs d'un membre : son choix s'il en a fait un, sinon le réglage par défaut. */
 export async function memberPreferences(tx: Tx, accountId: string, service: PreferenceService = "group_order") {

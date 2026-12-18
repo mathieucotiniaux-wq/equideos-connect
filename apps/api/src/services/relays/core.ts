@@ -253,15 +253,17 @@ export async function reviveResponse(tx: Tx, participationId: string, now: Date)
 
 export interface TrustCounters {
   relaysDone: number;
+  helpsResolved: number;
   lateCancellations: number;
 }
 
 /**
  * Compteurs factuels publics sur 12 mois glissants (pas de note globale) : relais réalisés (en tant que relais),
+ * dépannages résolus (initiateur ou réponse retenue),
  * annulations de dernière minute non écartées par le CRC.
  */
 export async function trustCounters(tx: Tx, accountIds: string[], now: Date): Promise<Map<string, TrustCounters>> {
-  const map = new Map<string, TrustCounters>(accountIds.map((id) => [id, { relaysDone: 0, lateCancellations: 0 }]));
+  const map = new Map<string, TrustCounters>(accountIds.map((id) => [id, { relaysDone: 0, helpsResolved: 0, lateCancellations: 0 }]));
   if (accountIds.length === 0) return map;
   const since = new Date(now);
   since.setUTCMonth(since.getUTCMonth() - RELAY_COUNTERS_MONTHS);
@@ -274,6 +276,19 @@ export async function trustCounters(tx: Tx, accountIds: string[], now: Date): Pr
       AND pa.account_id IN (${list})
     GROUP BY pa.account_id`);
   for (const d of done) map.get(d.account_id)!.relaysDone = Number(d.n);
+  // Dépannages résolus avec au moins une réponse retenue : comptés pour l'initiateur et pour chaque membre retenu.
+  const helps = await tx.execute<{ account_id: string; n: number }>(sql`
+    SELECT account_id, count(DISTINCT interaction_id)::int AS n FROM (
+      SELECT i.initiator_id AS account_id, i.id AS interaction_id FROM help_post h JOIN interaction i ON i.id = h.interaction_id
+      WHERE h.close_reason = 'resolved' AND i.closed_at >= ${since.toISOString()}::timestamptz
+      UNION ALL
+      SELECT pa.account_id, pa.interaction_id FROM help_response hr
+      JOIN participation pa ON pa.id = hr.participation_id
+      JOIN help_post h ON h.interaction_id = pa.interaction_id JOIN interaction i ON i.id = h.interaction_id
+      WHERE hr.status = 'retained' AND h.close_reason = 'resolved' AND i.closed_at >= ${since.toISOString()}::timestamptz
+    ) x WHERE account_id IN (${list})
+    GROUP BY account_id`);
+  for (const h of helps) map.get(h.account_id)!.helpsResolved = Number(h.n);
   const late = await tx.execute<{ account_id: string; n: number }>(sql`
     SELECT account_id, count(*)::int AS n FROM late_cancellation
     WHERE voided_at IS NULL AND created_at >= ${since.toISOString()}::timestamptz AND account_id IN (${list})

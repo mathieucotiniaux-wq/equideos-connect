@@ -15,6 +15,13 @@ import {
   type ActionContext,
   type GroupOrderAction,
   type GroupOrderStatus,
+  allowedHelpActions,
+  checkHelpText,
+  createHelpBody,
+  formatQuantity,
+  helpDenyReason,
+  isAllowedHelpTransition,
+  type HelpActionContext,
 } from "./index";
 import { EC_ALPHABET, generateEcCode, isValidEcCode, normalizeEcCode } from "./ec-code";
 import { addDaysYmd, daysBetweenYmd, endOfParisDay, parisYmd } from "./dates";
@@ -190,5 +197,64 @@ describe("machine à états de Trouver un relais", () => {
   });
   it("aucun passage ne sort d'un état final", () => {
     for (const [from] of RELAY_ALLOWED_TRANSITIONS) expect(isRelayFinal(from)).toBe(false);
+  });
+});
+
+describe("Se dépanner", () => {
+  const ctx = (over: Partial<HelpActionContext> = {}): HelpActionContext => ({
+    status: "open",
+    kind: "offer",
+    isInitiator: false,
+    myResponse: null,
+    retainedCount: 0,
+    extended: false,
+    ...over,
+  });
+
+  it("repère les mots bloquants et à vérifier, sans accents ni majuscules", () => {
+    expect(checkHelpText("Reste de VERMIFUGES pâte").blocked).toEqual(["vermifuge"]);
+    expect(checkHelpText("Anti-inflammatoire").blocked).toEqual(["anti-inflammatoire"]);
+    expect(checkHelpText("Médicament").blocked).toEqual(["medicament"]);
+    expect(checkHelpText("Pommade cicatrisante").review).toEqual(["pommade"]);
+    expect(checkHelpText("Granulés floconnés, sac de 20 kg").blocked).toEqual([]);
+    expect(checkHelpText("Granulés floconnés, sac de 20 kg").review).toEqual([]);
+    // « soin » n'est pas trouvé dans « besoin ».
+    expect(checkHelpText("J'ai besoin de foin").review).toEqual([]);
+    expect(checkHelpText("Poulain à vendre").blocked).toEqual(["poulain a vendre"]);
+    expect(checkHelpText("Poulain à vendre").review).toEqual([]);
+    expect(checkHelpText("10 € le sac").review).toEqual(["€"]);
+  });
+
+  it("exige DLC et emballage fermé pour une offre d'aliments", () => {
+    const base = { kind: "offer", category: "feed", product: "Floconnés", quantity: 2, unit: "bag", postalCode: "22600", acceptWarning: true } as const;
+    expect(createHelpBody.safeParse(base).success).toBe(false);
+    expect(createHelpBody.safeParse({ ...base, dlc: "2027-03-01", sealed: true }).success).toBe(true);
+    expect(createHelpBody.safeParse({ ...base, kind: "request" }).success).toBe(true);
+    expect(createHelpBody.safeParse({ ...base, category: "forage" }).success).toBe(true);
+  });
+
+  it("l'initiateur gère, les autres répondent", () => {
+    expect(allowedHelpActions(ctx({ isInitiator: true }))).toEqual(["edit", "extend", "retain_response", "resolve", "cancel"]);
+    expect(allowedHelpActions(ctx())).toEqual(["respond"]);
+    expect(allowedHelpActions(ctx({ myResponse: "retained" }))).toEqual(["withdraw_response"]);
+    expect(allowedHelpActions(ctx({ status: "closed", isInitiator: true }))).toEqual(["republish"]);
+    expect(allowedHelpActions(ctx({ status: "pending_review", isInitiator: true }))).toEqual(["edit", "cancel"]);
+    expect(allowedHelpActions(ctx({ status: "pending_review" }))).toEqual([]);
+  });
+
+  it("une offre se partage, une demande retient une réponse à la fois", () => {
+    expect(helpDenyReason("retain_response", ctx({ isInitiator: true, retainedCount: 2 }))).toBeNull();
+    expect(helpDenyReason("retain_response", ctx({ isInitiator: true, kind: "request", retainedCount: 1 }))).toBe("ONE_RETAINED");
+    expect(helpDenyReason("extend", ctx({ isInitiator: true, extended: true }))).toBe("ALREADY_EXTENDED");
+  });
+
+  it("une annonce fermée ne se rouvre pas", () => {
+    expect(isAllowedHelpTransition("closed", "open")).toBe(false);
+    expect(isAllowedHelpTransition("pending_review", "open")).toBe(true);
+  });
+
+  it("affiche les quantités en français", () => {
+    expect(formatQuantity(1, "bag")).toBe("1 sac");
+    expect(formatQuantity(2.5, "bale")).toBe("2,5 balles");
   });
 });

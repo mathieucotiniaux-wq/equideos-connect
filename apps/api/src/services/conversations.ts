@@ -273,12 +273,12 @@ export async function reportMessage(c: PostCtx, messageId: string, reason: strin
     if (!m) throw new AppError(404, "NOT_FOUND", "Ce message n'existe pas.");
     let payload: Record<string, unknown> = {};
     if (m.kind === "private") {
-      // Conversation à deux (relais) : seuls l'initiateur et le candidat peuvent signaler.
-      const [p] = await tx.execute<{ ok: boolean }>(sql`
-        SELECT (pa.account_id = ${c.actor.accountId} OR i.initiator_id = ${c.actor.accountId}) AS ok
+      // Conversation à deux (relais, dépannage) : seuls l'initiateur et le candidat peuvent signaler.
+      const [p] = await tx.execute<{ ok: boolean; service: string }>(sql`
+        SELECT (pa.account_id = ${c.actor.accountId} OR i.initiator_id = ${c.actor.accountId}) AS ok, i.service
         FROM participation pa JOIN interaction i ON i.id = pa.interaction_id WHERE pa.id = ${m.participation_id}`);
       if (!p?.ok) throw new AppError(404, "NOT_FOUND", "Ce message n'existe pas.");
-      payload = { service: "relay" };
+      payload = { service: p.service };
     } else {
       const order = await loadOrder(tx, m.interaction_id);
       if (!order || !(await conversationAccess(tx, order, c.actor.accountId)).member)

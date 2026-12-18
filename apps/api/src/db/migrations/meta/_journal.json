@@ -57,6 +57,20 @@
       "when": 1797585375255,
       "tag": "0007_relay_contest",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797586229614,
+      "tag": "0008_help",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797586239595,
+      "tag": "0009_help_guards",
+      "breakpoints": true
     }
   ]
 }

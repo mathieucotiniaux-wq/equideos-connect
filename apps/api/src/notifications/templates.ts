@@ -103,9 +103,11 @@ export function render(event: NotificationEvent, interactionId: string | null, c
     case "crc_message_reported":
       return p.service === "relay"
         ? t("[CRC] Message signalé (relais)", `Un message a été signalé dans une conversation de relais${at}.`, "/")
+        : p.service === "help"
+        ? t("[CRC] Message signalé (dépannage)", `Un message a été signalé dans une conversation de dépannage${at}.`, "/")
         : t(`[CRC] Message signalé ${c.ecCode}`, `Un message a été signalé dans la conversation de la commande groupée${at}.`, "/");
     default:
-      return renderRelay(event, interactionId, c);
+      return event.startsWith("help_") || event === "crc_help_review" ? renderHelp(event, interactionId, c) : renderRelay(event, interactionId, c);
   }
 }
 
@@ -176,6 +178,48 @@ function renderRelay(event: NotificationEvent, interactionId: string | null, c: 
       return t("Annulation retirée de votre compteur", `Le service client a retiré une annulation de dernière minute de votre profil. Motif : ${motif(p.reason)}.`, "/profil");
     case "crc_relay_contested":
       return t("[CRC] Relais contesté", `Un relais${at} déclaré réalisé est contesté. Motif : ${motif(p.reason)}.`, "/");
+    default:
+      return t("Équidéos Connect", "Vous avez une nouvelle notification.", "/");
+  }
+}
+
+/** Se dépanner. Jamais de texte de message ni de contrepartie : le sens, le produit et la commune. */
+function renderHelp(event: NotificationEvent, interactionId: string | null, c: TemplateContext): Rendered {
+  const path = interactionId ? `/depanner/${interactionId}` : "/";
+  const at = c.commune ? ` à ${c.commune}` : "";
+  const p = c.payload;
+  const what = typeof p.product === "string" ? ` « ${p.product} »` : "";
+  const noun = p.kind === "offer" ? "offre" : "demande";
+  const t = (title: string, body: string, to = path): Rendered => ({ title, body, path: to });
+  switch (event) {
+    case "help_urgent_nearby":
+      return t("Dépannage urgent près de chez vous", `Un membre cherche${what}${at} dans les 48 h.`);
+    case "help_message":
+      return t("Nouveau message", `Nouveau message dans une conversation de dépannage${at}.`, interactionId && p.responseId ? `${path}/conversation/${String(p.responseId)}` : path);
+    case "help_response":
+      return t("Nouvelle réponse à votre annonce", `Un membre a répondu à votre ${noun}${what}${at}. Échangez avec lui dans la conversation privée.`);
+    case "help_retained":
+      return p.unretained
+        ? t("Sélection levée", `Votre réponse à l'${noun}${what}${at} n'est plus retenue pour le moment.`)
+        : t("Votre réponse est retenue", `Votre réponse à l'${noun}${what}${at} est retenue. Convenez de la remise dans la conversation privée.`);
+    case "help_reminders":
+      return p.reminder === "settled"
+        ? t("C'est réglé ?", `Vous avez retenu une réponse à votre ${noun}${what} il y a 3 jours. Si l'échange est fait, marquez l'annonce résolue.`)
+        : t("Votre annonce se termine demain", `Votre ${noun}${what} se termine demain. Prolongez-la, marquez-la résolue ou laissez-la expirer.`);
+    case "help_closed":
+      return t("Annonce close", `L'${noun}${what}${at} à laquelle vous avez répondu est close.`);
+    case "help_expired":
+      return t("Annonce expirée", `Votre ${noun}${what} a expiré. Vous pouvez la republier depuis la fiche.`);
+    case "help_moderation":
+      return p.decision === "approved"
+        ? t("Annonce publiée", `Le service client a vérifié votre ${noun}${what} : elle est en ligne.`)
+        : p.decision === "refused"
+        ? t("Annonce non publiée", `Le service client n'a pas publié votre ${noun}${what}. Motif : ${motif(p.reason)}. Pour en parler : ${CRC_PHONE}.`)
+        : t("Annonce retirée", `Le service client a retiré votre ${noun}${what}. Motif : ${motif(p.reason)}. Pour en parler : ${CRC_PHONE}.`);
+    case "crc_help_review":
+      return p.pending
+        ? t("[CRC] Annonce à vérifier", `Une ${noun} de dépannage${what}${at} (catégorie Autre) attend votre vérification avant publication.`, "/")
+        : t("[CRC] Annonce à vérifier", `Une ${noun} de dépannage${what}${at} contient un mot à vérifier : ${Array.isArray(p.words) ? p.words.join(", ") : ""}.`, "/");
     default:
       return t("Équidéos Connect", "Vous avez une nouvelle notification.", "/");
   }

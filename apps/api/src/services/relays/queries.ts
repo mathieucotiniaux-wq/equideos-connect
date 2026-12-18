@@ -217,6 +217,6 @@ export async function relayMapItems(db: Db, actor: Actor, bbox: [number, number,
 /** Compteurs publics d'un membre (profil). */
 export async function memberCounters(db: Db, accountId: string, now: Date = new Date()): Promise<TrustCounters> {
   const [p] = await db.select({ id: profile.accountId }).from(profile).where(eq(profile.accountId, accountId));
-  if (!p) return { relaysDone: 0, lateCancellations: 0 };
+  if (!p) return { relaysDone: 0, helpsResolved: 0, lateCancellations: 0 };
   return (await trustCounters(db, [accountId], now)).get(accountId)!;
 }
