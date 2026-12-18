@@ -9,10 +9,16 @@ import {
   EQUIDEOS_URL,
   formatEuros,
   GROUP_ORDER_STATUS_LABELS,
+  HELP_CLOSE_REASON_LABELS,
+  HELP_RESPONSE_STATUS_LABELS,
+  HELP_STATUS_LABELS,
   PARTICIPATION_STATUS_LABELS,
   RELAY_RESPONSE_STATUS_LABELS,
   RELAY_STATUS_LABELS,
   type GroupOrderStatus,
+  type HelpCloseReason,
+  type HelpResponseStatus,
+  type HelpStatus,
   type ParticipationStatus,
   type RelayResponseStatus,
   type RelayStatus,
@@ -149,6 +155,21 @@ export function RelayStatusBadge({ status }: { status: RelayStatus }) {
       <Text style={[styles.badgeText, { color: grey ? colors.muted : colors.green }]}>{RELAY_STATUS_LABELS[status]}</Text>
     </View>
   );
+}
+
+/** Statut d'une annonce de dépannage : bleu ouverte, gris fermée (avec le motif). */
+export function HelpStatusBadge({ status, closeReason, exchange }: { status: HelpStatus; closeReason: HelpCloseReason | null; exchange?: boolean }) {
+  const grey = status === "closed" && closeReason !== "resolved" && closeReason !== "resolved_outside";
+  const label = status === "closed" && closeReason ? HELP_CLOSE_REASON_LABELS[closeReason] : exchange ? "Échange en cours" : HELP_STATUS_LABELS[status];
+  return (
+    <View style={[styles.badge, { backgroundColor: grey ? "#EEF0F2" : colors.blueSoft }]}>
+      <Text style={[styles.badgeText, { color: grey ? colors.muted : colors.blue }]}>{label}</Text>
+    </View>
+  );
+}
+
+export function HelpResponseBadge({ status }: { status: HelpResponseStatus }) {
+  return <Text style={styles.partBadge}>{HELP_RESPONSE_STATUS_LABELS[status]}</Text>;
 }
 
 export function UrgentBadge() {

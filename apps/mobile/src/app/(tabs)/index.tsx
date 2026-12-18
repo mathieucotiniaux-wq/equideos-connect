@@ -5,7 +5,7 @@ import { Button, Card, EquideosLink, Loading, P, Screen, SectionLabel, Title } f
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { colors } from "../../lib/theme";
-import type { OrderSummary, RelaySummary, TodoItem } from "../../lib/types";
+import type { HelpSummary, OrderSummary, RelaySummary, TodoItem } from "../../lib/types";
 
 const TODO_LABELS: Record<TodoItem["kind"], string> = {
   declare_placed: "Passez votre commande puis déclarez-la",
@@ -30,13 +30,23 @@ export default function Accueil() {
         ? [{ id: r.id, label: `Des réponses à votre demande de relais · ${r.commune}` }]
         : [],
   );
+  const helpsNearby = useQuery({ queryKey: ["help", "nearby", null], queryFn: () => api<{ items: HelpSummary[] }>("/v1/help?scope=nearby") });
+  const myHelps = useQuery({ queryKey: ["help", "mine", null], queryFn: () => api<{ items: HelpSummary[] }>("/v1/help?scope=mine") });
+  // À faire côté dépannage : des réponses à mon annonce ouverte sans réponse retenue.
+  const helpTodo = (myHelps.data?.items ?? []).flatMap((h) =>
+    h.me?.isInitiator && h.status === "open" && (h.responseCount ?? 0) > 0 && !h.exchangeInProgress
+      ? [{ id: h.id, label: `Des réponses à votre annonce · ${h.product}` }]
+      : h.me?.response === "retained" && h.status === "open"
+        ? [{ id: h.id, label: `Votre réponse est retenue · ${h.product}` }]
+        : [],
+  );
   const pseudo = state.status === "signedIn" ? state.me.pseudo : "";
 
   return (
     <Screen>
       <Title>Bonjour {pseudo}</Title>
       {todo.isLoading ? <Loading /> : null}
-      {todo.data?.items.length || relayTodo.length ? (
+      {todo.data?.items.length || relayTodo.length || helpTodo.length ? (
         <Card accent={colors.orange}>
           <SectionLabel>À faire</SectionLabel>
           {todo.data?.items.map((t) => (
@@ -44,6 +54,9 @@ export default function Accueil() {
           ))}
           {relayTodo.map((t) => (
             <Button key={`relay-${t.id}`} kind="link" color={colors.green} label={t.label} onPress={() => router.push(`/relais/${t.id}`)} />
+          ))}
+          {helpTodo.map((t) => (
+            <Button key={`help-${t.id}`} kind="link" color={colors.blue} label={t.label} onPress={() => router.push(`/depanner/${t.id}`)} />
           ))}
         </Card>
       ) : null}
@@ -57,7 +70,14 @@ export default function Accueil() {
         action="Voir"
         onPress={() => router.push("/relais")}
       />
-      <ServiceCard color={colors.blue} title="Se dépanner" text="Offrez ou demandez un consommable entre voisins." count="Bientôt disponible" />
+      <ServiceCard
+        color={colors.blue}
+        title="Se dépanner"
+        text="Offrez ou demandez un consommable entre voisins."
+        count={helpsNearby.data ? `${helpsNearby.data.items.length} annonce${helpsNearby.data.items.length > 1 ? "s" : ""} près de vous` : ""}
+        action="Voir"
+        onPress={() => router.push("/depanner")}
+      />
       <ServiceCard color={colors.teal} title="Adopt my foal" text="Une poulinière prêtée jusqu'au sevrage pour un poulain orphelin." count="Bientôt disponible" />
 
       <View style={{ gap: 8 }}>

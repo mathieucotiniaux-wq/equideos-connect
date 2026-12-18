@@ -11,6 +11,7 @@ export const colors = {
   green: "#2E7D46", // Trouver un relais, et barre au franco
   greenSoft: "#E6F2EA",
   blue: "#2F5FC4", // Se dépanner
+  blueSoft: "#E8EEFA",
   teal: "#1E7F79", // Adopt my foal
   danger: "#B42318",
 } as const;

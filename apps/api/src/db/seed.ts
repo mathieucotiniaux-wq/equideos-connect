@@ -5,6 +5,8 @@
 import { addDaysYmd, parisHm, parisYmd } from "@equideos/shared";
 import * as relays from "../services/relays/commands";
 import { postPrivateMessage } from "../services/relays/conversation";
+import * as helps from "../services/help/commands";
+import { postHelpMessage } from "../services/help/conversation";
 import { createDb } from "./client";
 import { seedReference } from "./reference";
 import { config } from "../lib/config";
@@ -155,9 +157,44 @@ await relays.selectResponse({ ...actor("Sarah_L"), now: hoursAgo(27) }, r5.id, c
 await relays.confirm({ ...actor("Yann_K"), now: hoursAgo(26) }, r5.id);
 await relays.backOut(actor("Yann_K"), r5.id, "Ma fille est malade, je ne peux pas me déplacer.");
 
+// Se dépanner : une offre partagée en cours d'échange, une demande urgente, une offre sans réponse, une annonce « Autre »
+// en attente du CRC, une annonce avec un mot à vérifier, et un dépannage résolu (compteurs).
+const h1 = await helps.createHelp({ ...actor("Claire_M"), now: hoursAgo(26) }, {
+  kind: "offer", category: "feed", product: "Floconnés Équidéos, sac de 20 kg", quantity: 6, unit: "bag", dlc: addDaysYmd(today, 60), sealed: true, urgent: false,
+  description: "J'ai changé d'aliment : 6 sacs fermés, stockés au sec. À récupérer à Loudéac.", postalCode: "22600", communeInsee: "22093", acceptWarning: true,
+});
+const h1a = await helps.respondHelp({ ...actor("Hugo.B"), now: hoursAgo(24) }, h1.id, { message: "Je suis preneur de 3 sacs, je peux passer samedi.", quantity: 3 });
+await helps.respondHelp({ ...actor("Yann_K"), now: hoursAgo(20) }, h1.id, { message: "Deux sacs m'arrangeraient bien, merci !", quantity: 2 });
+await helps.retainHelpResponse({ ...actor("Claire_M"), now: hoursAgo(19) }, h1.id, h1a.responseId);
+await postHelpMessage({ ...actor("Hugo.B"), now: hoursAgo(18) }, h1.id, h1a.responseId, "Samedi 10 h chez vous, ça vous va ?");
+await postHelpMessage({ ...actor("Claire_M"), now: hoursAgo(17) }, h1.id, h1a.responseId, "Parfait, je vous donne l'adresse ici samedi matin.");
+
+const h2 = await helps.createHelp({ ...actor("Lou_22"), now: hoursAgo(3) }, {
+  kind: "request", category: "forage", product: "Foin de prairie, petites bottes", quantity: 4, unit: "bundle", urgent: true,
+  description: "Ma livraison a deux jours de retard, il me manque de quoi tenir jusqu'à jeudi.", postalCode: "22600", communeInsee: "22283", acceptWarning: true,
+});
+await helps.respondHelp({ ...actor("Elsa_V"), now: hoursAgo(2) }, h2.id, { message: "J'ai du foin de l'an dernier, je peux vous en laisser 4 bottes.", quantity: 4 });
+
+await helps.createHelp({ ...actor("Marc_P"), now: hoursAgo(50) }, {
+  kind: "offer", category: "bedding", product: "Paille de blé", quantity: 20, unit: "bundle", urgent: false, postalCode: "22210", acceptWarning: true,
+});
+await helps.createHelp({ ...actor("Nina_R"), now: hoursAgo(5) }, {
+  kind: "request", category: "other", product: "Seau à grain avec couvercle", quantity: 1, unit: "piece", urgent: false, postalCode: "22460", acceptWarning: true,
+});
+await helps.createHelp({ ...actor("Paul_G"), now: hoursAgo(8) }, {
+  kind: "offer", category: "supplement", product: "Complément articulaire, seau de 3 kg", quantity: 1, unit: "bucket", dlc: addDaysYmd(today, 120), sealed: true, urgent: false,
+  description: "Acheté pour un traitement de fond, finalement pas utilisé. Seau neuf et fermé.", postalCode: "22530", acceptWarning: true,
+});
+const h6 = await helps.createHelp({ ...actor("Sarah_L"), now: hoursAgo(200) }, {
+  kind: "offer", category: "forage", product: "Enrubanné", quantity: 2, unit: "bale", urgent: false, postalCode: "56300", acceptWarning: true,
+});
+const h6a = await helps.respondHelp({ ...actor("Yann_K"), now: hoursAgo(190) }, h6.id, { message: "Je prends les deux balles, je viens avec le plateau." });
+await helps.retainHelpResponse({ ...actor("Sarah_L"), now: hoursAgo(189) }, h6.id, h6a.responseId);
+await helps.resolveHelp({ ...actor("Sarah_L"), now: hoursAgo(150) }, h6.id);
+
 // Deux inscriptions en attente de validation par le CRC.
 for (const [pseudo, postalCode, firstName, lastName] of [["Julie_T", "22600", "Julie", "Tanguy"], ["Thomas_B", "56300", "Thomas", "Briand"]] as const)
   await register(db, { email: `${pseudo.toLowerCase().replace(/[^a-z0-9]/g, "")}@demo.equideos.test`, password: PASSWORD, pseudo, firstName, lastName, postalCode, birthDate: "1990-03-21", acceptTerms: true });
 
-console.log(`Démo prête : ${MEMBERS.length} membres + 1 compte CRC, 4 commandes, 5 demandes de relais. Mot de passe : ${PASSWORD}`);
+console.log(`Démo prête : ${MEMBERS.length} membres + 1 compte CRC, 4 commandes, 5 demandes de relais, 6 annonces de dépannage. Mot de passe : ${PASSWORD}`);
 await client.end();

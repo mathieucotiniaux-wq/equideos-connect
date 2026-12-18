@@ -8,7 +8,8 @@ import { api, ApiError } from "../../../lib/api";
 import { confirmAction } from "../../../lib/confirm";
 import { colors, fonts, space } from "../../../lib/theme";
 import { formatDayTime, formatSlot } from "../../../lib/time";
-import type { RelayView, TrustCounters } from "../../../lib/types";
+import type { RelayView } from "../../../lib/types";
+import { TrustLine } from "../../../components/trust-counters";
 
 type Panel = null | "respond" | "edit_response" | "cancel" | "back_out" | "contest" | "edit_details";
 
@@ -77,7 +78,7 @@ export default function FicheRelais() {
           <RelayStatusBadge status={r.status} />
           {r.urgent && !["confirmed", "done", "expired", "cancelled", "closed_undeclared"].includes(r.status) ? <UrgentBadge /> : null}
         </View>
-        {!r.initiator.isMe ? <Counters c={r.initiator.counters} /> : null}
+        {!r.initiator.isMe ? <TrustLine c={r.initiator.counters} /> : null}
       </View>
 
       {r.status === "cancelled" && r.cancelReason ? (
@@ -164,7 +165,7 @@ export default function FicheRelais() {
                 </Text>
                 <ResponseBadge status={x.status} />
               </View>
-              <Counters c={x.counters} />
+              <TrustLine c={x.counters} />
               <P>« {x.message} »</P>
               <P small muted>
                 {slotLabel(x.slotIds)}
@@ -319,14 +320,5 @@ export default function FicheRelais() {
         Entraide entre membres : l'app ne propose ni rémunération ni contrepartie, et n'en garantit aucune. Les soins vétérinaires, injections, transports et la monte sont exclus.
       </P>
     </ScrollView>
-  );
-}
-
-/** Compteurs factuels sur 12 mois (pas de note). */
-function Counters({ c }: { c: TrustCounters }) {
-  return (
-    <P small muted>
-      {c.relaysDone} relais réalisé{c.relaysDone > 1 ? "s" : ""} · {c.lateCancellations} annulation{c.lateCancellations > 1 ? "s" : ""} de dernière minute (12 mois)
-    </P>
   );
 }

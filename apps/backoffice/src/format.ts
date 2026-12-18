@@ -71,6 +71,13 @@ export const ACTION_LABELS: Record<string, string> = {
   update_key_fields: "Créneaux ou lieu modifiés",
   late_cancellation_voided: "Annulation retirée du compteur",
   contest_decision: "Décision sur une contestation de relais",
+  extend: "Annonce prolongée",
+  retain: "Réponse retenue",
+  unretain: "Sélection levée",
+  resolve: "Annonce résolue",
+  moderation_approve: "Validée par le service client",
+  moderation_refuse: "Refusée par le service client",
+  moderation_remove: "Retirée par le service client",
 };
 
 /** Libellé d'un statut quel que soit son type (compte, commande, participation). */

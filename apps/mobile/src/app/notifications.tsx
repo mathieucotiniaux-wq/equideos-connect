@@ -5,6 +5,13 @@ import { Button, Card, ErrorState, ErrorText, Loading, P, Screen } from "../comp
 import { api, ApiError } from "../lib/api";
 import { colors, fonts, space } from "../lib/theme";
 
+type Service = "group_order" | "relay" | "help";
+const TABS: { service: Service; label: string; color: string }[] = [
+  { service: "group_order", label: "Commander ensemble", color: colors.orange },
+  { service: "relay", label: "Trouver un relais", color: colors.green },
+  { service: "help", label: "Se dépanner", color: colors.blue },
+];
+
 interface Pref {
   event: string;
   label: string;
@@ -16,10 +23,10 @@ interface Pref {
 /** Réglages par événement : notification sur le téléphone et/ou courriel. Enregistré à chaque changement. */
 export default function Notifications() {
   const qc = useQueryClient();
-  const [service, setService] = useState<"group_order" | "relay">("group_order");
+  const [service, setService] = useState<Service>("group_order");
   const key = ["notification-preferences", service];
   const url = `/v1/me/notification-preferences?service=${service}`;
-  const tint = service === "relay" ? colors.green : colors.orange;
+  const tint = TABS.find((t) => t.service === service)!.color;
   const q = useQuery({ queryKey: key, queryFn: () => api<{ items: Pref[] }>(url) });
   const save = useMutation({
     mutationFn: (item: Pref) => api<{ items: Pref[] }>(url, { method: "PUT", body: { items: [{ event: item.event, push: item.push, email: item.email }] } }),
@@ -30,13 +37,21 @@ export default function Notifications() {
     onError: () => void qc.invalidateQueries({ queryKey: key }),
   });
 
+  const tabs = (
+    <View style={{ flexDirection: "row", gap: space(1), flexWrap: "wrap" }}>
+      {TABS.map((t) => (
+        <Button key={t.service} color={t.service === "group_order" ? undefined : t.color} kind={service === t.service ? "primary" : "secondary"} label={t.label} onPress={() => setService(t.service)} />
+      ))}
+    </View>
+  );
   if (q.isLoading) return <Loading />;
   if (q.error || !q.data) return <ErrorState message={(q.error as Error)?.message ?? "Réglages indisponibles."} onRetry={() => void q.refetch()} />;
 
   return (
     <Screen>
+      {tabs}
       <P muted small>
-        Commander ensemble. « Téléphone » : notification sur vos appareils connectés{Platform.OS === "web" ? " (application mobile)" : ""}. « Courriel » : à votre adresse de connexion. Les messages ne contiennent jamais de montant ni le texte des conversations.
+        Réglages par service. « Téléphone » : notification sur vos appareils connectés{Platform.OS === "web" ? " (application mobile)" : ""}. « Courriel » : à votre adresse de connexion. Les messages ne contiennent jamais de montant ni le texte des conversations.
       </P>
       {save.error ? <ErrorText>{save.error instanceof ApiError ? save.error.message : "Enregistrement impossible."}</ErrorText> : null}
       <Card>

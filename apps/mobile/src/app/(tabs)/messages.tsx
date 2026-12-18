@@ -14,15 +14,17 @@ import { colors, fonts, space } from "../../lib/theme";
 import { formatMessageTime } from "../../lib/time";
 import type {
   ConversationSummary,
+  HelpConversationSummary,
   RelayConversationSummary,
 } from "../../lib/types";
-import { RELAY_STATUS_LABELS } from "@equideos/shared";
+import { HELP_STATUS_LABELS, RELAY_STATUS_LABELS } from "@equideos/shared";
 
 type Row =
   | { kind: "group"; at: string; c: ConversationSummary }
-  | { kind: "relay"; at: string; c: RelayConversationSummary };
+  | { kind: "relay"; at: string; c: RelayConversationSummary }
+  | { kind: "help"; at: string; c: HelpConversationSummary };
 
-/** Conversations de groupe (commandes) et conversations privées (relais), les plus récentes d'abord. */
+/** Conversations de groupe (commandes) et conversations privées (relais, dépannage), les plus récentes d'abord. */
 export default function Messages() {
   const groups = useQuery({
     queryKey: ["conversations"],
@@ -35,8 +37,14 @@ export default function Messages() {
       api<{ items: RelayConversationSummary[] }>("/v1/relays/conversations"),
     refetchInterval: 30_000,
   });
+  const helps = useQuery({
+    queryKey: ["help-conversations"],
+    queryFn: () =>
+      api<{ items: HelpConversationSummary[] }>("/v1/help/conversations"),
+    refetchInterval: 30_000,
+  });
   const rows: Row[] | undefined =
-    groups.data && relays.data
+    groups.data && relays.data && helps.data
       ? [
           ...groups.data.items.map((c) => ({
             kind: "group" as const,
@@ -48,15 +56,20 @@ export default function Messages() {
             at: c.lastMessage?.at ?? "",
             c,
           })),
+          ...helps.data.items.map((c) => ({
+            kind: "help" as const,
+            at: c.lastMessage?.at ?? "",
+            c,
+          })),
         ].sort((a, b) => b.at.localeCompare(a.at))
       : undefined;
   const q = {
-    isLoading: groups.isLoading || relays.isLoading,
-    isRefetching: groups.isRefetching || relays.isRefetching,
-    error: groups.error ?? relays.error,
+    isLoading: groups.isLoading || relays.isLoading || helps.isLoading,
+    isRefetching: groups.isRefetching || relays.isRefetching || helps.isRefetching,
+    error: groups.error ?? relays.error ?? helps.error,
     data: rows ? { items: rows } : undefined,
     refetch: async () => {
-      await Promise.all([groups.refetch(), relays.refetch()]);
+      await Promise.all([groups.refetch(), relays.refetch(), helps.refetch()]);
     },
   };
   return (
@@ -94,7 +107,23 @@ export default function Messages() {
       ) : null}
       {q.data?.items.map((row) =>
         row.kind === "relay" ? (
-          <RelayRow key={row.c.responseId} c={row.c} />
+          <PrivateRow
+            key={row.c.responseId}
+            c={row.c}
+            color={colors.green}
+            title={`${row.c.otherPseudo} · relais ${row.c.commune}`}
+            status={RELAY_STATUS_LABELS[row.c.status]}
+            href={`/relais/${row.c.relayId}/conversation/${row.c.responseId}`}
+          />
+        ) : row.kind === "help" ? (
+          <PrivateRow
+            key={row.c.responseId}
+            c={row.c}
+            color={colors.blue}
+            title={`${row.c.otherPseudo} · ${row.c.product}`}
+            status={`Dépannage ${row.c.commune} · ${HELP_STATUS_LABELS[row.c.status].toLowerCase()}`}
+            href={`/depanner/${row.c.helpId}/conversation/${row.c.responseId}`}
+          />
         ) : (
           <GroupRow key={row.c.orderId} c={row.c} />
         ),
@@ -148,40 +177,41 @@ function GroupRow({ c }: { c: ConversationSummary }) {
   );
 }
 
-function RelayRow({ c }: { c: RelayConversationSummary }) {
+/** Conversation privée à deux (relais, dépannage), à la couleur du service. */
+function PrivateRow({
+  c,
+  color,
+  title,
+  status,
+  href,
+}: {
+  c: { otherPseudo: string; unread: number; canWrite: boolean; lastMessage: { preview: string | null; at: string } | null };
+  color: string;
+  title: string;
+  status: string;
+  href: string;
+}) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Conversation avec ${c.otherPseudo}, relais à ${c.commune}${c.unread ? `, ${c.unread} non lus` : ""}`}
-      onPress={() =>
-        router.push(`/relais/${c.relayId}/conversation/${c.responseId}`)
-      }
-      style={({ pressed }) => [
-        styles.row,
-        { borderLeftWidth: 4, borderLeftColor: colors.green },
-        pressed && { opacity: 0.8 },
-      ]}
+      accessibilityLabel={`Conversation : ${title}${c.unread ? `, ${c.unread} non lus` : ""}`}
+      onPress={() => router.push(href as never)}
+      style={({ pressed }) => [styles.row, { borderLeftWidth: 4, borderLeftColor: color }, pressed && { opacity: 0.8 }]}
     >
       <View style={{ flex: 1, gap: 4 }}>
-        <Text style={[styles.title, c.unread ? { fontWeight: "800" } : null]}>
-          {c.otherPseudo} · relais {c.commune}
-        </Text>
+        <Text style={[styles.title, c.unread ? { fontWeight: "800" } : null]}>{title}</Text>
         <Text style={styles.preview} numberOfLines={1}>
-          {c.lastMessage
-            ? (c.lastMessage.preview ?? "Message masqué")
-            : "Pas encore de message"}
+          {c.lastMessage ? (c.lastMessage.preview ?? "Message masqué") : "Pas encore de message"}
         </Text>
         <Text style={styles.meta}>
-          {RELAY_STATUS_LABELS[c.status]}
+          {status}
           {c.lastMessage ? ` · ${formatMessageTime(c.lastMessage.at)}` : ""}
           {c.canWrite ? "" : " · lecture seule"}
         </Text>
       </View>
       {c.unread ? (
-        <View style={[styles.badge, { backgroundColor: colors.green }]}>
-          <Text style={[styles.badgeText, { color: "#FFFFFF" }]}>
-            {c.unread > 99 ? "99+" : c.unread}
-          </Text>
+        <View style={[styles.badge, { backgroundColor: color }]}>
+          <Text style={[styles.badgeText, { color: "#FFFFFF" }]}>{c.unread > 99 ? "99+" : c.unread}</Text>
         </View>
       ) : null}
     </Pressable>

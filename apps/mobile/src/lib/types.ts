@@ -75,6 +75,7 @@ import type { RelayAction, RelayExperience, RelayResponseStatus, RelayStatus, Re
 
 export interface TrustCounters {
   relaysDone: number;
+  helpsResolved: number;
   lateCancellations: number;
 }
 
@@ -162,4 +163,86 @@ export interface PublicProfile {
   memberSince: string;
   isMe: boolean;
   counters: TrustCounters;
+}
+
+/* Se dépanner */
+import type { HelpAction, HelpCategory, HelpCloseReason, HelpKind, HelpResponseStatus, HelpStatus, HelpUnit } from "@equideos/shared";
+
+export interface HelpSummary {
+  id: string;
+  service: "help";
+  kind: HelpKind;
+  status: HelpStatus;
+  closeReason: HelpCloseReason | null;
+  category: HelpCategory;
+  product: string;
+  quantity: number;
+  unit: HelpUnit;
+  commune: string;
+  distanceKm: number | null;
+  deadlineAt: string;
+  dlc: string | null;
+  urgent: boolean;
+  exchangeInProgress: boolean;
+  responseCount: number | null;
+  me: { isInitiator: boolean; response: HelpResponseStatus | null } | null;
+}
+
+export interface HelpView {
+  id: string;
+  kind: HelpKind;
+  status: HelpStatus;
+  closeReason: HelpCloseReason | null;
+  closeNote: string | null;
+  category: HelpCategory;
+  product: string;
+  quantity: number;
+  unit: HelpUnit;
+  description: string | null;
+  dlc: string | null;
+  sealed: boolean;
+  urgent: boolean;
+  deadlineDay: string;
+  deadlineAt: string;
+  extended: boolean;
+  publishedAt: string | null;
+  commune: string;
+  distanceKm: number | null;
+  exchangeInProgress: boolean;
+  initiator: { pseudo: string; counters: TrustCounters; isMe: boolean };
+  underReview: boolean;
+  me: {
+    responseId: string;
+    status: HelpResponseStatus;
+    message: string;
+    quantity: number | null;
+    conversation: { unread: number; canWrite: boolean };
+  } | null;
+  responses:
+    | {
+        id: string;
+        pseudo: string;
+        counters: TrustCounters;
+        status: HelpResponseStatus;
+        message: string;
+        quantity: number | null;
+        createdAt: string;
+        conversation: { unread: number; canWrite: boolean };
+      }[]
+    | null;
+  allowedActions: HelpAction[];
+}
+
+export interface HelpConversationSummary {
+  helpId: string;
+  responseId: string;
+  otherPseudo: string;
+  commune: string;
+  kind: HelpKind;
+  product: string;
+  status: HelpStatus;
+  isInitiator: boolean;
+  canWrite: boolean;
+  unread: number;
+  lastMessage: { preview: string | null; system: boolean; at: string } | null;
 }

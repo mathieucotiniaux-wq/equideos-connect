@@ -8,8 +8,19 @@ export function TrustCountersView({ c }: { c: TrustCounters }) {
   return (
     <View style={{ flexDirection: "row", gap: 8 }}>
       <Stat n={c.relaysDone} label={`relais réalisé${c.relaysDone > 1 ? "s" : ""}`} />
+      <Stat n={c.helpsResolved} label={`dépannage${c.helpsResolved > 1 ? "s" : ""} résolu${c.helpsResolved > 1 ? "s" : ""}`} />
       <Stat n={c.lateCancellations} label={`annulation${c.lateCancellations > 1 ? "s" : ""} de dernière minute`} />
     </View>
+  );
+}
+
+/** Les mêmes compteurs sur une ligne (fiches d'annonce). */
+export function TrustLine({ c }: { c: TrustCounters }) {
+  const s = (n: number) => (n > 1 ? "s" : "");
+  return (
+    <P small muted>
+      {c.relaysDone} relais réalisé{s(c.relaysDone)} · {c.helpsResolved} dépannage{s(c.helpsResolved)} résolu{s(c.helpsResolved)} · {c.lateCancellations} annulation{s(c.lateCancellations)} de dernière minute (12 mois)
+    </P>
   );
 }
 
