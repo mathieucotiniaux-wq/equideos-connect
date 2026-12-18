@@ -37,6 +37,16 @@ Notifications : le travailleur les envoie chaque minute (push par le service Exp
 Valider un compte en attendant le back-office : `pnpm --filter @equideos/api cli account:validate <email>`.
 Signalements de messages : `pnpm --filter @equideos/api cli reports`, puis `cli message:hide <id> <motif>` pour masquer un message (il reste en base, tracé au journal).
 
+## Démo sur un ordinateur (sans rien installer d'autre que Docker Desktop)
+
+```bash
+docker compose -f infra/demo/docker-compose.yml up --build -d    # 5 à 10 min la première fois
+```
+
+Application : http://localhost:8081 · Back-office : http://localhost:5173 · Courriels : http://localhost:8025.
+Comptes : `<pseudo>@demo.equideos.test` (ex. `lou22@`, `crc@`), mot de passe « demo-equideos ».
+Données fraîches (les dates sont calculées au premier lancement) : `docker compose -f infra/demo/docker-compose.yml down -v`, puis `up -d`.
+
 ## Tests
 
 ```bash

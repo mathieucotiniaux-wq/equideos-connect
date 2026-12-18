@@ -36,6 +36,12 @@ const MEMBERS = [
 ];
 
 const { db, client } = createDb(config.databaseOwnerUrl(), 2);
+// « --if-empty » : la démo sur poste se relance sans dupliquer les membres.
+if (process.argv.includes("--if-empty") && (await db.execute(sql`SELECT 1 FROM account LIMIT 1`)).length) {
+  console.log("Données de démo déjà présentes.");
+  await client.end();
+  process.exit(0);
+}
 await seedReference(db);
 
 const ids: Record<string, string> = {};

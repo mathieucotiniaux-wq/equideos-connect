@@ -1,0 +1,52 @@
+# Démo complète sur un ordinateur : docker compose -f infra/demo/docker-compose.yml up --build
+#   Application  http://localhost:8081      Back-office  http://localhost:5173
+#   Courriels    http://localhost:8025      (rien ne part réellement)
+# Remettre la démo à zéro (données fraîches) : docker compose -f infra/demo/docker-compose.yml down -v, puis up.
+name: equideos-demo
+x-app: &app
+  build: { context: ../.., dockerfile: infra/demo/Dockerfile }
+  image: equideos-demo
+  environment: &env
+    NODE_ENV: development
+    DATABASE_URL: postgres://equideos_app:dev_app@db:5432/equideos_dev
+    DATABASE_OWNER_URL: postgres://equideos_owner:dev_owner@db:5432/equideos_dev
+    COOKIE_SECURE: "false"
+    CORS_ORIGINS: http://localhost:8081,http://localhost:5173
+    APP_URL: http://localhost:8081
+    SMTP_URL: smtp://mailpit:1025
+    PUSH_ENABLED: "false"
+services:
+  db:
+    image: postgis/postgis:16-3.5
+    platform: linux/amd64
+    environment: { POSTGRES_USER: postgres, POSTGRES_PASSWORD: postgres }
+    volumes:
+      - demo-data:/var/lib/postgresql/data
+      - ../init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d equideos_dev"]
+      interval: 3s
+      retries: 40
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["8025:8025"]
+  api:
+    <<: *app
+    # Au premier lancement : structure de la base puis membres de démo autour de Loudéac.
+    command: sh -c "cd apps/api && npx tsx src/db/migrate.ts && npx tsx src/db/seed.ts --if-empty && npx tsx src/server.ts"
+    ports: ["3000:3000"]
+    depends_on: { db: { condition: service_healthy } }
+  worker:
+    <<: *app
+    command: sh -c "sleep 20 && cd apps/api && npx tsx src/worker.ts"
+    depends_on: { db: { condition: service_healthy } }
+  web:
+    <<: *app
+    command: node infra/demo/serve.mjs apps/mobile/dist 8081
+    ports: ["8081:8081"]
+  backoffice:
+    <<: *app
+    command: node infra/demo/serve.mjs apps/backoffice/dist 5173
+    ports: ["5173:5173"]
+volumes:
+  demo-data:
