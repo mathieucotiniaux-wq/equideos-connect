@@ -55,7 +55,8 @@ export default function Carte() {
   return (
     <SafeAreaView style={styles.screen} edges={["left", "right"]}>
       <View style={styles.legend}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(1), paddingHorizontal: space(2) }}>
+        {/* Sur plusieurs lignes : les quatre services restent visibles sans faire défiler. */}
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space(1), paddingHorizontal: space(2) }}>
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ selected: only === null }}
@@ -83,7 +84,7 @@ export default function Carte() {
               </Pressable>
             );
           })}
-        </ScrollView>
+        </View>
       </View>
 
       <View style={{ flex: 1 }}>

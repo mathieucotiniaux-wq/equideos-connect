@@ -7,5 +7,5 @@ WORKDIR /app
 COPY . .
 RUN pnpm install --frozen-lockfile
 # L'application et le back-office tournent dans le navigateur de l'ordinateur : ils appellent l'API sur localhost:3000.
-RUN cd apps/mobile && EXPO_PUBLIC_API_URL=http://localhost:3000 npx expo export -p web
+RUN cd apps/mobile && EXPO_PUBLIC_API_URL=http://localhost:3000 npx expo export -p web && sed -i "s/<html lang=\"en\">/<html lang=\"fr\" translate=\"no\">/" dist/index.html
 RUN pnpm --filter @equideos/backoffice build
