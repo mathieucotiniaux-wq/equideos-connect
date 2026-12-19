@@ -2,7 +2,8 @@ import { CRC_PHONE, PROFILE_ACTIVITIES, PROFILE_ACTIVITY_LABELS, type ProfileAct
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Platform, Pressable, Share, Switch, Text, View } from "react-native";
+import { Platform, Pressable, Share, Switch, View } from "react-native";
+import { Text } from "../../components/text";
 import { TrustCountersView } from "../../components/trust-counters";
 import { api, ApiError } from "../../lib/api";
 import type { Me, PublicProfile } from "../../lib/types";
@@ -103,6 +104,9 @@ function ProfilConnecte({ me, signOut, refresh }: { me: Me; signOut: () => Promi
       <EquideosLink />
       <P small muted>Service client : {CRC_PHONE}</P>
       <Button kind="danger" label="Se déconnecter" onPress={() => void signOut()} />
+      <P small muted>
+        Pictos : Phosphor Icons (licence MIT). Tête de cheval : Delapouite, game-icons.net (CC BY 3.0).
+      </P>
     </Screen>
   );
 }

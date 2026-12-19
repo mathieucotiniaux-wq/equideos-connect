@@ -1,14 +1,23 @@
 import { useQuery } from "@tanstack/react-query";
 import { Redirect } from "expo-router";
 import { Tabs } from "expo-router/tabs";
-import { Text, type ColorValue } from "react-native";
+import { Platform, View } from "react-native";
+import { BrandBar } from "../../components/brand";
+import { Icon, type IconName } from "../../components/icon";
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { usePushNotifications } from "../../lib/push";
 import type { ConversationSummary } from "../../lib/types";
-import { colors } from "../../lib/theme";
+import { colors, font, hexA, shadow } from "../../lib/theme";
 
-const icon = (glyph: string) => ({ color }: { color: ColorValue }) => <Text style={{ color, fontSize: 18 }}>{glyph}</Text>;
+/** Picto d'onglet : plein sur une pastille orange pâle quand l'onglet est actif. */
+const icon =
+  (name: IconName) =>
+  ({ focused }: { focused: boolean }) => (
+    <View style={{ width: 52, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: focused ? hexA(colors.orange, 0.16) : "transparent" }}>
+      <Icon name={name} size={22} weight={focused ? "fill" : "regular"} color={focused ? colors.ink : colors.muted} />
+    </View>
+  );
 
 /** Cinq onglets décidés le 17/12 : Accueil, Carte, Activité, Messages, Profil. */
 export default function TabsLayout() {
@@ -49,20 +58,22 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: colors.orangeText,
+        tabBarActiveTintColor: colors.ink,
         tabBarInactiveTintColor: colors.muted,
-        headerStyle: { backgroundColor: colors.background },
+        tabBarLabelStyle: { ...font("Nunito", 700), fontSize: 11 },
+        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.border, paddingTop: 6, ...(Platform.OS === "web" ? { height: 68, paddingBottom: 8 } : null), ...shadow.raised },
+        header: ({ options, route }) => <BrandBar title={route.name === "index" ? undefined : options.title} />,
         sceneStyle: { backgroundColor: colors.background },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: "Accueil", tabBarIcon: icon("⌂") }} />
-      <Tabs.Screen name="carte" options={{ title: "Carte", tabBarIcon: icon("◎") }} />
-      <Tabs.Screen name="activite" options={{ title: "Activité", tabBarIcon: icon("☰") }} />
+      <Tabs.Screen name="index" options={{ title: "Accueil", tabBarIcon: icon("House") }} />
+      <Tabs.Screen name="carte" options={{ title: "Carte", tabBarIcon: icon("MapTrifold") }} />
+      <Tabs.Screen name="activite" options={{ title: "Activité", tabBarIcon: icon("ListChecks") }} />
       <Tabs.Screen
         name="messages"
-        options={{ title: "Messages", tabBarIcon: icon("✉"), tabBarBadge: unread ? (unread > 99 ? "99+" : unread) : undefined, tabBarBadgeStyle: { backgroundColor: colors.orange, color: colors.ink } }}
+        options={{ title: "Messages", tabBarIcon: icon("ChatCircle"), tabBarBadge: unread ? (unread > 99 ? "99+" : unread) : undefined, tabBarBadgeStyle: { backgroundColor: colors.orange, color: colors.ink } }}
       />
-      <Tabs.Screen name="profil" options={{ title: "Profil", tabBarIcon: icon("◯") }} />
+      <Tabs.Screen name="profil" options={{ title: "Profil", tabBarIcon: icon("User") }} />
     </Tabs>
   );
 }

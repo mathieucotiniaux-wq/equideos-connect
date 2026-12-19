@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { Pressable, View } from "react-native";
 import { endOfParisDay, formatEuros, formatShortFr } from "@equideos/shared";
+import { font } from "../lib/theme";
 import type { OrderSummary } from "../lib/types";
 import { Card, FrancoBar, P, StatusBadge } from "./ui";
 
@@ -9,7 +10,7 @@ export function OrderCard({ order: o }: { order: OrderSummary }) {
     <Pressable accessibilityRole="button" accessibilityLabel={`Commande ${o.ecCode} à ${o.commune}`} onPress={() => router.push(`/commander/${o.id}`)}>
       <Card>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <P style={{ fontWeight: "700" }}>{o.commune}</P>
+          <P style={[font("Rubik", 600), { fontSize: 17 }]}>{o.commune}</P>
           <StatusBadge status={o.status} />
         </View>
         <FrancoBar totals={o.totals} thresholdCents={o.thresholdCents} />

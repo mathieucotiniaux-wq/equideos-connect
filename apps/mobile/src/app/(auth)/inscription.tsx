@@ -1,6 +1,7 @@
 import { Stack, router } from "expo-router";
 import { useState } from "react";
-import { Pressable, Switch, Text, View } from "react-native";
+import { Pressable, Switch, View } from "react-native";
+import { Text } from "../../components/text";
 import { Button, Card, ErrorText, Field, P, Screen, Title } from "../../components/ui";
 import { api, ApiError } from "../../lib/api";
 import { colors } from "../../lib/theme";

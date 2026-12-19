@@ -1,5 +1,5 @@
 import { View } from "react-native";
-import { colors } from "../lib/theme";
+import { colors, font, shadow } from "../lib/theme";
 import type { TrustCounters } from "../lib/types";
 import { P } from "./ui";
 
@@ -26,8 +26,8 @@ export function TrustLine({ c }: { c: TrustCounters }) {
 
 function Stat({ n, label }: { n: number; label: string }) {
   return (
-    <View style={{ flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 12, backgroundColor: colors.card }}>
-      <P style={{ fontSize: 24, fontWeight: "700" }}>{n}</P>
+    <View style={[{ flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 12, backgroundColor: colors.card }, shadow.card]}>
+      <P style={[font("Rubik", 600), { fontSize: 28, lineHeight: 34 }]}>{n}</P>
       <P small muted>
         {label}
       </P>

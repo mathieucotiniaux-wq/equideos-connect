@@ -7,7 +7,7 @@ import {
   HELP_RESPONSE_STATUS_LABELS,
   formatQuantity,
 } from "@equideos/shared";
-import { colors } from "../lib/theme";
+import { colors, font } from "../lib/theme";
 import { formatDayTime } from "../lib/time";
 import type { HelpSummary } from "../lib/types";
 import { Card, HelpStatusBadge, P, UrgentBadge } from "./ui";
@@ -42,7 +42,7 @@ export function HelpCard({ help: h }: { help: HelpSummary }) {
           style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}
         >
           <View style={{ flex: 1, gap: 4 }}>
-            <P style={{ fontWeight: "700" }}>{h.product}</P>
+            <P style={[font("Rubik", 600), { fontSize: 17 }]}>{h.product}</P>
             <P small muted>
               {formatQuantity(h.quantity, h.unit)} · {h.commune}
               {h.distanceKm !== null && !h.me?.isInitiator

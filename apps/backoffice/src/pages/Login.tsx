@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Navigate } from "react-router";
 import { useAuth } from "../auth";
-import { ErrorBox } from "../components";
+import { AppMark, ErrorBox } from "../components";
 
 export function Login() {
   const { me, signIn } = useAuth();
@@ -27,7 +27,9 @@ export function Login() {
           }
         }}
       >
-        <p className="brand">Équidéos Connect</p>
+        <p className="brand">
+          <AppMark /> Équidéos Connect
+        </p>
         <h1>Back-office du service client</h1>
         <label>
           E-mail

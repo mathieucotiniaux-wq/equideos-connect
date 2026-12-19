@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Platform, StyleSheet, Switch, Text, View } from "react-native";
+import { Platform, StyleSheet, Switch, View } from "react-native";
+import { Text } from "../components/text";
 import { useState } from "react";
 import { Button, Card, ErrorState, ErrorText, Loading, P, Screen } from "../components/ui";
 import { api, ApiError } from "../lib/api";

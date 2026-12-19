@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "./text";
 import { formatShortFr, REVIEW_MAX_LENGTH, REVIEW_MIN_LENGTH } from "@equideos/shared";
 import { Button, Card, ErrorText, Field, P } from "./ui";
 import { api } from "../lib/api";

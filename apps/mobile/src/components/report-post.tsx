@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "./text";
 import { POST_REPORT_REASON_LABELS, POST_REPORT_REASONS, type PostReportReason } from "@equideos/shared";
 import { Button, Card, ErrorText, Field, P } from "./ui";
 import { api, ApiError } from "../lib/api";

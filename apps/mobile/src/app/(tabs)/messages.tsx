@@ -1,13 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
-import {
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../../components/text";
 import { Card, ErrorState, Loading, P, StatusBadge } from "../../components/ui";
 import { api } from "../../lib/api";
 import { colors, fonts, space } from "../../lib/theme";

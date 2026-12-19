@@ -1,4 +1,5 @@
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "./text";
 import { colors } from "../lib/theme";
 
 /** Repère d'une commune : pastille de la couleur du service, avec le nombre d'annonces. */

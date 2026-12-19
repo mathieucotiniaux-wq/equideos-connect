@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Switch, Text, View } from "react-native";
+import { Switch, View } from "react-native";
+import { Text } from "../../components/text";
 import { CRC_PHONE, DEADLINE_MAX_DAYS, DEADLINE_MIN_DAYS, addDaysYmd, formatEuros, parisYmd, parseEurosInput } from "@equideos/shared";
 import { Button, Card, ErrorText, Field, P, Screen, SectionLabel } from "../../components/ui";
 import { api, ApiError } from "../../lib/api";

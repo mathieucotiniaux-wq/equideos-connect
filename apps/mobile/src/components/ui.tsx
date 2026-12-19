@@ -3,7 +3,8 @@
  * jamais d'information portée par la seule couleur (chaque statut a un libellé).
  */
 import type { ReactNode } from "react";
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from "react-native";
+import { Text } from "./text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   EQUIDEOS_URL,
@@ -27,7 +28,8 @@ import {
   type RelayResponseStatus,
   type RelayStatus,
 } from "@equideos/shared";
-import { colors, fonts, inkOn, readable, space } from "../lib/theme";
+import { colors, font, fonts, hexA, inkOn, radius, readable, shadow, space } from "../lib/theme";
+import { Icon, type IconName } from "./icon";
 
 export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
   const body = <View style={styles.inner}>{children}</View>;
@@ -50,8 +52,52 @@ export function P({ children, muted, small, style }: { children: ReactNode; mute
   return <Text style={[styles.p, muted && { color: colors.muted }, small && { fontSize: fonts.small }, style]}>{children}</Text>;
 }
 
-export function Card({ children, accent }: { children: ReactNode; accent?: string }) {
-  return <View style={[styles.card, accent ? { borderLeftWidth: 4, borderLeftColor: accent } : null]}>{children}</View>;
+export function Card({ children, accent, tint }: { children: ReactNode; accent?: string; tint?: string }) {
+  return (
+    <View style={[styles.card, accent ? { paddingLeft: space(2) + 4 } : null, tint ? { backgroundColor: tint, borderColor: hexA(accent ?? colors.ink, 0.18) } : null]}>
+      {accent ? <View style={[styles.accent, { backgroundColor: accent }]} /> : null}
+      {children}
+    </View>
+  );
+}
+
+/** Choix entre deux ou trois vues (Près de moi / Les miennes) : une piste grise, la vue choisie en relief. */
+export function Segmented<T extends string>({ options, value, onChange, color = colors.ink }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; color?: string }) {
+  return (
+    <View style={styles.segTrack} accessibilityRole="tablist">
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable key={o.value} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(o.value)} style={[styles.segItem, on && styles.segOn]}>
+            <Text style={[styles.segText, { color: on ? readable(color) : colors.muted }]}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Filtres en pastilles (Tout / Demandes / Offres). */
+export function FilterChips<T extends string>({ options, value, onChange, color = colors.ink }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; color?: string }) {
+  return (
+    <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable
+            key={o.value}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+            onPress={() => onChange(o.value)}
+            style={[styles.chip, on ? { backgroundColor: color, borderColor: color } : null]}
+          >
+            {on ? <Icon name="Check" size={14} color={inkOn(color)} /> : null}
+            <Text style={[styles.chipText, { color: on ? inkOn(color) : colors.ink }]}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
 }
 
 export function SectionLabel({ children }: { children: ReactNode }) {
@@ -60,11 +106,11 @@ export function SectionLabel({ children }: { children: ReactNode }) {
 
 type ButtonKind = "primary" | "secondary" | "danger" | "link";
 /** `color` : couleur du service (vert pour Trouver un relais) ; sans elle, l'orange de la marque. */
-export function Button({ label, onPress, kind = "primary", disabled, busy, color }: { label: string; onPress: () => void; kind?: ButtonKind; disabled?: boolean; busy?: boolean; color?: string }) {
+export function Button({ label, onPress, kind = "primary", disabled, busy, color, icon }: { label: string; onPress: () => void; kind?: ButtonKind; disabled?: boolean; busy?: boolean; color?: string; icon?: IconName }) {
   const off = disabled || busy;
   const tint =
     color && kind === "primary"
-      ? { box: { backgroundColor: color }, text: { color: inkOn(color) } }
+      ? { box: [{ backgroundColor: color }, shadow.tinted(color)], text: { color: inkOn(color) } }
       : color && kind === "secondary"
         ? { box: { borderColor: color }, text: { color: readable(color) } }
         : color && kind === "link"
@@ -80,7 +126,10 @@ export function Button({ label, onPress, kind = "primary", disabled, busy, color
       {busy ? (
         <ActivityIndicator color={kind === "primary" ? (color ? inkOn(color) : "#fff") : readable(color ?? colors.orange)} />
       ) : (
-        <Text style={[styles.buttonText, styles[`buttonText_${kind}`], tint.text]}>{label}</Text>
+        <>
+          {icon ? <Icon name={icon} size={18} color={(tint.text?.color as string | undefined) ?? (kind === "primary" ? colors.ink : kind === "danger" ? colors.danger : colors.orangeText)} /> : null}
+          <Text style={[styles.buttonText, styles[`buttonText_${kind}`], tint.text]}>{label}</Text>
+        </>
       )}
     </Pressable>
   );
@@ -135,7 +184,7 @@ export function FrancoBar({ totals, thresholdCents }: { totals: { totalCents: nu
         <View style={[styles.barFill, { width: pct(totals.paidCents), backgroundColor: base }]} />
       </View>
       <P small>
-        <Text style={{ fontWeight: "700" }}>{formatEuros(totals.totalCents)}</Text> / {formatEuros(thresholdCents)} HT · {Math.round((totals.totalCents / thresholdCents) * 100)} %
+        <Text style={[font("Rubik", 600), { fontSize: 18 }]}>{formatEuros(totals.totalCents)}</Text> / {formatEuros(thresholdCents)} HT · {Math.round((totals.totalCents / thresholdCents) * 100)} %
         {reached ? " · franco atteint" : ""}
       </P>
     </View>
@@ -193,7 +242,7 @@ export function FoalResponseBadge({ status }: { status: FoalResponseStatus }) {
 
 export function UrgentBadge() {
   return (
-    <View style={[styles.badge, { backgroundColor: "#FDECEA" }]}>
+    <View style={[styles.badge, { backgroundColor: colors.dangerSoft }]}>
       <Text style={[styles.badgeText, { color: colors.danger }]}>Urgent</Text>
     </View>
   );
@@ -215,27 +264,34 @@ export function EquideosLink() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   scroll: { flexGrow: 1 },
-  inner: { padding: space(2), gap: space(2), width: "100%", maxWidth: 720, alignSelf: "center" },
-  title: { fontSize: fonts.title, fontWeight: "700", color: colors.ink },
-  p: { fontSize: fonts.body, color: colors.ink, lineHeight: 22 },
-  card: { backgroundColor: colors.card, borderRadius: 12, padding: space(2), gap: space(1), borderWidth: 1, borderColor: colors.border },
-  section: { fontSize: 12, fontWeight: "700", letterSpacing: 1, color: colors.muted, textTransform: "uppercase" },
-  button: { minHeight: 48, borderRadius: 10, paddingHorizontal: space(2), alignItems: "center", justifyContent: "center" },
-  button_primary: { backgroundColor: colors.orange },
-  button_secondary: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.orange },
-  button_danger: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.danger },
-  button_link: { minHeight: 44, paddingHorizontal: 0 },
-  buttonText: { fontSize: fonts.body, fontWeight: "700" },
-  buttonText_primary: { color: "#1C2127" },
+  inner: { paddingHorizontal: space(2.5), paddingVertical: space(2), gap: 14, width: "100%", maxWidth: 720, alignSelf: "center" },
+  title: { ...font("Rubik", 600), fontSize: 26, lineHeight: 32, color: colors.ink, letterSpacing: -0.3 },
+  p: { fontSize: fonts.body, color: colors.ink, lineHeight: 23 },
+  card: { backgroundColor: colors.card, borderRadius: radius.card, padding: space(2), gap: space(1), borderWidth: 1, borderColor: colors.border, overflow: "hidden", ...shadow.card },
+  accent: { position: "absolute", left: 0, top: 0, bottom: 0, width: 5 },
+  section: { ...font("Nunito", 700), fontSize: 12, letterSpacing: 0.8, color: colors.muted, textTransform: "uppercase" },
+  button: { minHeight: 48, borderRadius: radius.button, paddingHorizontal: space(2.5), alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8 },
+  button_primary: { backgroundColor: colors.orange, ...shadow.tinted(colors.orange) },
+  button_secondary: { backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.orange },
+  button_danger: { backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.danger },
+  button_link: { minHeight: 44, paddingHorizontal: 0, justifyContent: "flex-start" },
+  buttonText: { ...font("Nunito", 800), fontSize: 15 },
+  buttonText_primary: { color: colors.ink },
   buttonText_secondary: { color: colors.orangeText },
   buttonText_danger: { color: colors.danger },
   buttonText_link: { color: colors.orangeText, textDecorationLine: "underline" },
-  label: { fontSize: fonts.small, fontWeight: "600", color: colors.ink, marginBottom: 4 },
-  input: { minHeight: 48, borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: space(1.5), fontSize: fonts.body, backgroundColor: colors.card, color: colors.ink },
+  label: { ...font("Nunito", 700), fontSize: fonts.small, color: colors.ink, marginBottom: 6 },
+  input: { ...font("Nunito", 400), minHeight: 48, borderWidth: 1, borderColor: colors.inputBorder, borderRadius: 12, paddingHorizontal: space(1.75), fontSize: fonts.body, backgroundColor: colors.card, color: colors.ink },
   error: { color: colors.danger, fontSize: fonts.small, marginVertical: 4 },
-  barTrack: { height: 12, borderRadius: 6, backgroundColor: "#EEF0F2", overflow: "hidden", marginVertical: 6 },
+  barTrack: { height: 12, borderRadius: 6, backgroundColor: colors.track, overflow: "hidden", marginVertical: 8 },
   barFill: { position: "absolute", left: 0, top: 0, bottom: 0, borderRadius: 6 },
-  badge: { alignSelf: "flex-start", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
-  badgeText: { fontSize: 13, fontWeight: "700" },
-  partBadge: { fontSize: 13, color: colors.muted, fontWeight: "600" },
+  badge: { alignSelf: "flex-start", paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill },
+  badgeText: { ...font("Nunito", 700), fontSize: 13 },
+  partBadge: { ...font("Nunito", 600), fontSize: 13, color: colors.muted },
+  chip: { minHeight: 36, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.inputBorder, backgroundColor: colors.card },
+  chipText: { ...font("Nunito", 700), fontSize: 14 },
+  segTrack: { flexDirection: "row", backgroundColor: colors.track, borderRadius: radius.button, padding: 4, gap: 4, alignSelf: "stretch" },
+  segItem: { flex: 1, minHeight: 40, borderRadius: 11, alignItems: "center", justifyContent: "center", paddingHorizontal: 10 },
+  segOn: { backgroundColor: colors.card, ...shadow.card },
+  segText: { ...font("Nunito", 800), fontSize: 14 },
 });

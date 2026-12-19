@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from "react-native";
+import { Text } from "./text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MESSAGE_MAX_LENGTH } from "@equideos/shared";
 import { Button, ErrorState, ErrorText, Field, Loading, P } from "./ui";

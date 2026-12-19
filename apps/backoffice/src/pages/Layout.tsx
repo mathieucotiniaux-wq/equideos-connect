@@ -3,6 +3,7 @@ import { Navigate, NavLink, Outlet } from "react-router";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import type { Dashboard } from "./Dashboard";
+import { AppMark } from "../components";
 
 export function Layout() {
   const { me, loading, signOut } = useAuth();
@@ -13,7 +14,9 @@ export function Layout() {
   return (
     <div className="shell">
       <nav className="side" aria-label="Menu principal">
-        <p className="brand">Équidéos Connect</p>
+        <p className="brand">
+          <AppMark /> Équidéos Connect
+        </p>
         <p className="muted small">Back-office CRC</p>
         <NavLink to="/" end>
           Tableau de bord

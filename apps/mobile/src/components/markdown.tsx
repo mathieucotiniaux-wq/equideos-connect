@@ -1,4 +1,5 @@
-import { Linking, Text, View } from "react-native";
+import { Linking, View } from "react-native";
+import { Text } from "./text";
 import { colors, fonts, space } from "../lib/theme";
 
 /**

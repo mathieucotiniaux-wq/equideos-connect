@@ -3,7 +3,8 @@ import { ReviewPrompt } from "../../../components/review-prompt";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Image, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { Image, Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Text } from "../../../components/text";
 import * as ImagePicker from "expo-image-picker";
 import {
   FOAL_CANCEL_REASONS,

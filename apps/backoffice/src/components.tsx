@@ -107,3 +107,15 @@ export function ReasonAction({
     </form>
   );
 }
+
+/** Icône de l'app (Ē blanc dans une bulle orange), comme dans l'application mobile. */
+export function AppMark({ size = 32 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 120 120" aria-hidden="true">
+      <path d="M30 8H90Q112 8 112 30V70Q112 92 90 92H52L30 112V92Q8 92 8 70V30Q8 8 30 8Z" fill="#ED8B00" />
+      <text x="60" y="72" textAnchor="middle" fontFamily="Rubik, system-ui, sans-serif" fontWeight="700" fontSize="56" fill="#fff">
+        Ē
+      </text>
+    </svg>
+  );
+}

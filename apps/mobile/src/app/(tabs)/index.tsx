@@ -1,10 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { Share, View } from "react-native";
-import { Button, Card, EquideosLink, Loading, P, Screen, SectionLabel, Title } from "../../components/ui";
+import { LinearGradient } from "expo-linear-gradient";
+import { Pressable, View } from "react-native";
+import { ServiceIcon } from "../../components/brand";
+import { Icon } from "../../components/icon";
+import { Text } from "../../components/text";
+import { Button, Loading, P, Screen, Title } from "../../components/ui";
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { colors } from "../../lib/theme";
+import { BASELINE, colors, font, hexA, radius, services, shadow, type ServiceKey } from "../../lib/theme";
 import type { FoalSummary, HelpSummary, OrderSummary, PendingReview, RelaySummary, TodoItem } from "../../lib/types";
 
 const TODO_LABELS: Record<TodoItem["kind"], string> = {
@@ -52,76 +56,89 @@ export default function Accueil() {
         ? [{ id: f.id, label: `Des réponses à votre annonce Adopt my foal` }]
         : [],
   );
-  const pseudo = state.status === "signedIn" ? state.me.pseudo : "";
+  const me = state.status === "signedIn" ? state.me : null;
+
+  const todoRows = [
+    ...(todo.data?.items ?? []).map((t) => ({ key: `${t.kind}-${t.orderId}`, color: colors.orange, label: TODO_LABELS[t.kind], sub: `Commande groupée ${t.ecCode}`, go: `/commander/${t.orderId}` })),
+    ...relayTodo.map((t) => ({ key: `relay-${t.id}`, color: colors.green, label: t.label, sub: "Trouver un relais", go: `/relais/${t.id}` })),
+    ...helpTodo.map((t) => ({ key: `help-${t.id}`, color: colors.blue, label: t.label, sub: "Se dépanner", go: `/depanner/${t.id}` })),
+    ...foalTodo.map((t) => ({ key: `foal-${t.id}`, color: colors.teal, label: t.label, sub: "Adopt my foal", go: `/adopt/${t.id}` })),
+    ...(reviewCount
+      ? [{ key: "reviews", color: colors.ink, label: reviewCount > 1 ? `${reviewCount} avis à laisser` : `Un avis à laisser à ${reviews.data!.items[0]!.subject.pseudo}`, sub: "Après un échange abouti", go: "/avis" }]
+      : []),
+  ];
 
   return (
     <Screen>
-      <Title>Bonjour {pseudo}</Title>
+      <LinearGradient pointerEvents="none" colors={[hexA(colors.orange, 0.14), hexA(colors.orange, 0)]} style={{ position: "absolute", left: -40, right: -40, top: -16, height: 220 }} />
+      <View style={{ gap: 4 }}>
+        <P small muted>
+          {me ? `Autour de ${me.postalCode} · ${me.radiusKm} km` : ""}
+        </P>
+        <Title>Bonjour {me?.pseudo ?? ""}</Title>
+        <Text style={{ fontSize: 15, color: colors.muted }}>{BASELINE}</Text>
+      </View>
       {todo.isLoading ? <Loading /> : null}
-      {todo.data?.items.length || relayTodo.length || helpTodo.length || foalTodo.length || reviewCount ? (
-        <Card accent={colors.orange}>
-          <SectionLabel>À faire</SectionLabel>
-          {todo.data?.items.map((t) => (
-            <Button key={`${t.kind}-${t.orderId}`} kind="link" label={`${TODO_LABELS[t.kind]} · ${t.ecCode}`} onPress={() => router.push(`/commander/${t.orderId}`)} />
+      {todoRows.length ? (
+        <View style={[{ backgroundColor: colors.orangeSoft, borderColor: hexA(colors.orange, 0.3), borderWidth: 1, borderRadius: radius.card, paddingHorizontal: 16, paddingVertical: 10 }, shadow.card]}>
+          <Text style={[font("Nunito", 800), { fontSize: 12, letterSpacing: 0.8, color: colors.orangeText, textTransform: "uppercase", marginBottom: 2 }]}>À faire · {todoRows.length}</Text>
+          {todoRows.map((r, i) => (
+            <Pressable
+              key={r.key}
+              accessibilityRole="link"
+              onPress={() => router.push(r.go)}
+              style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 54, borderTopWidth: i ? 1 : 0, borderTopColor: hexA(colors.orange, 0.2) }, pressed && { opacity: 0.7 }]}
+            >
+              <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: r.color }} />
+              <View style={{ flex: 1 }}>
+                <Text style={[font("Nunito", 800), { fontSize: 14, color: colors.ink }]}>{r.label}</Text>
+                <Text style={{ fontSize: 13, color: colors.muted }}>{r.sub}</Text>
+              </View>
+              <Icon name="CaretRight" size={18} color={colors.muted} />
+            </Pressable>
           ))}
-          {relayTodo.map((t) => (
-            <Button key={`relay-${t.id}`} kind="link" color={colors.green} label={t.label} onPress={() => router.push(`/relais/${t.id}`)} />
-          ))}
-          {helpTodo.map((t) => (
-            <Button key={`help-${t.id}`} kind="link" color={colors.blue} label={t.label} onPress={() => router.push(`/depanner/${t.id}`)} />
-          ))}
-          {foalTodo.map((t) => (
-            <Button key={`foal-${t.id}`} kind="link" color={colors.teal} label={t.label} onPress={() => router.push(`/adopt/${t.id}`)} />
-          ))}
-          {reviewCount ? (
-            <Button kind="link" label={reviewCount > 1 ? `${reviewCount} avis à laisser` : `Un avis à laisser à ${reviews.data!.items[0]!.subject.pseudo}`} onPress={() => router.push("/avis")} />
-          ) : null}
-        </Card>
+        </View>
       ) : null}
 
-      <ServiceCard color={colors.orange} title="Commander ensemble" text="Groupez vos commandes Équidéos pour atteindre le franco." count={nearby.data ? `${nearby.data.items.length} près de vous` : ""} action="Voir" onPress={() => router.push("/commander")} />
+      <ServiceCard service="orders" text="Groupez vos commandes Équidéos pour atteindre le franco." count={nearby.data ? `${nearby.data.items.length} près de vous` : ""} list="/commander" action="Créer" create="/commander/nouvelle" />
+      <ServiceCard service="relays" text="Quelqu'un pour passer voir vos chevaux." count={relaysNearby.data ? `${relaysNearby.data.items.length} près de vous` : ""} list="/relais" action="Demander" create="/relais/nouvelle" />
+      <ServiceCard service="help" text="Offrez ou demandez un consommable entre voisins." count={helpsNearby.data ? `${helpsNearby.data.items.length} près de vous` : ""} list="/depanner" action="Publier" create="/depanner/nouvelle?kind=request" />
       <ServiceCard
-        color={colors.green}
-        title="Trouver un relais"
-        text="Quelqu'un pour passer voir vos chevaux."
-        count={relaysNearby.data ? `${relaysNearby.data.items.length} demande${relaysNearby.data.items.length > 1 ? "s" : ""} près de vous` : ""}
-        action="Voir"
-        onPress={() => router.push("/relais")}
+        service="foals"
+        text="Une poulinière prêtée jusqu'au sevrage pour un poulain orphelin."
+        count={foalsNearby.data ? `${foalsNearby.data.items.length} à moins de 200 km` : ""}
+        list="/adopt"
+        action="Publier"
+        create="/adopt/nouvelle?kind=orphan"
       />
-      <ServiceCard
-        color={colors.blue}
-        title="Se dépanner"
-        text="Offrez ou demandez un consommable entre voisins."
-        count={helpsNearby.data ? `${helpsNearby.data.items.length} annonce${helpsNearby.data.items.length > 1 ? "s" : ""} près de vous` : ""}
-        action="Voir"
-        onPress={() => router.push("/depanner")}
-      />
-      <ServiceCard
-        color={colors.teal}
-        title="Adopt my foal"
-        text="Une poulinière prêtée pour élever un poulain orphelin sous la mère."
-        count={foalsNearby.data ? `${foalsNearby.data.items.length} annonce${foalsNearby.data.items.length > 1 ? "s" : ""} à moins de 200 km` : ""}
-        action="Voir"
-        onPress={() => router.push("/adopt")}
-      />
-
-      <View style={{ gap: 8 }}>
-        <EquideosLink />
-        <Button kind="link" label="Partager l'app à un ami" onPress={() => void Share.share({ message: "Rejoins-moi sur Équidéos Connect, l'entraide entre propriétaires de chevaux." })} />
-      </View>
     </Screen>
   );
 }
 
-function ServiceCard({ color, title, text, count, action, onPress }: { color: string; title: string; text: string; count: string; action?: string; onPress?: () => void }) {
+/** Carte d'un service : pastille, nom, phrase, nombre d'annonces (vers la liste) et bouton de création. */
+function ServiceCard({ service, text, count, list, action, create }: { service: ServiceKey; text: string; count: string; list: string; action: string; create: string }) {
+  const s = services[service];
   return (
-    <Card accent={color}>
-      <P style={{ fontWeight: "700", fontSize: 18 }}>{title}</P>
-      <P muted>{text}</P>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-        <P small>{count}</P>
-        {action && onPress ? <Button kind="secondary" color={color === colors.orange ? undefined : color} label={action} onPress={onPress} /> : null}
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={`${s.label}. ${text} ${count}`}
+      onPress={() => router.push(list)}
+      style={({ pressed }) => [{ backgroundColor: colors.card, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, padding: 16, gap: 12 }, shadow.card, pressed && { transform: [{ scale: 0.99 }] }]}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+        <ServiceIcon service={service} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={[font("Rubik", 600), { fontSize: 18, color: colors.ink, letterSpacing: -0.2 }]}>{s.label}</Text>
+          <Text style={{ fontSize: 14, lineHeight: 19, color: colors.muted }}>{text}</Text>
+        </View>
       </View>
-    </Card>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 4 }}>
+          <Text style={[font("Nunito", 800), { fontSize: 14, color: s.text }]}>{count}</Text>
+          {count ? <Icon name="CaretRight" size={14} color={s.text} /> : null}
+        </View>
+        <Button icon="Plus" color={s.color} label={action} onPress={() => router.push(create)} />
+      </View>
+    </Pressable>
   );
 }

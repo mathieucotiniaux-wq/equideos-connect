@@ -1,7 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, Switch, Text, View } from "react-native";
+import { Pressable, Switch, View } from "react-native";
+import { Text } from "../../components/text";
 import {
   RELAY_EXPERIENCES,
   RELAY_EXPERIENCE_LABELS,

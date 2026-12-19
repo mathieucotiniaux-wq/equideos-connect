@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../../components/text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MapItemCard } from "../../components/map-item-card";
 import { OrdersMap } from "../../components/orders-map";

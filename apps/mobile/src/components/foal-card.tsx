@@ -2,7 +2,7 @@ import { router } from "expo-router";
 import { Image, Pressable, View } from "react-native";
 import { FOAL_KIND_LABELS, FOAL_RESPONSE_STATUS_LABELS, FOAL_SEX_LABELS, FOAL_SIZE_LABELS, type FoalSex } from "@equideos/shared";
 import { apiUrl } from "../lib/api";
-import { colors } from "../lib/theme";
+import { colors, font } from "../lib/theme";
 import { formatDayTime } from "../lib/time";
 import type { FoalSummary } from "../lib/types";
 import { Card, FoalStatusBadge, P, UrgentBadge } from "./ui";
@@ -20,16 +20,16 @@ export function FoalCard({ foal: f }: { foal: FoalSummary }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${FOAL_KIND_LABELS[f.kind]} à ${f.commune}`} onPress={() => router.push(`/adopt/${f.id}`)}>
       <Card accent={colors.teal}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-          <P small style={{ fontWeight: "700", color: colors.tealText, flex: 1 }}>
-            Adopt my foal · {FOAL_KIND_LABELS[f.kind]}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <P small style={{ fontWeight: "700", color: colors.tealText, flex: 1, minWidth: 120 }}>
+            {FOAL_KIND_LABELS[f.kind]}
           </P>
           {urgent ? <UrgentBadge /> : null}
           <FoalStatusBadge status={f.status} proposal={f.hasProposal} />
         </View>
         <View style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
           <View style={{ flex: 1, gap: 4 }}>
-            <P style={{ fontWeight: "700" }}>{foalHeadline(f)}</P>
+            <P style={[font("Rubik", 600), { fontSize: 17 }]}>{foalHeadline(f)}</P>
             <P small muted>
               {[f.breed, FOAL_SIZE_LABELS[f.size].toLowerCase(), f.kind === "orphan" && f.sex ? FOAL_SEX_LABELS[f.sex as FoalSex].toLowerCase() : null].filter(Boolean).join(" · ")}
             </P>
