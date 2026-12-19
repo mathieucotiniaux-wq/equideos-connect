@@ -1,0 +1,32 @@
+# Relais HTTPS (certificats automatiques) et porte d'entrée : un identifiant par personne, liste dans acces/users.caddy.
+(porte) {
+	basic_auth {
+		import /etc/caddy/acces/users.caddy
+	}
+	header {
+		X-Robots-Tag "noindex, nofollow"
+		Referrer-Policy "same-origin"
+	}
+	handle_path /api/* {
+		reverse_proxy api:3000 {
+			header_up -Authorization
+		}
+	}
+}
+
+demo.{$DOMAIN} {
+	import porte
+	handle {
+		reverse_proxy web:8081
+	}
+}
+
+crc.{$DOMAIN} {
+	import porte
+	handle /mail/* {
+		reverse_proxy mailpit:8025
+	}
+	handle {
+		reverse_proxy backoffice:5173
+	}
+}

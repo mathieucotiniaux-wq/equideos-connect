@@ -35,6 +35,8 @@ export async function buildApp({ db, logger = true, rateLimit: withRateLimit = t
   const app = Fastify({
     logger: logger ? { level: config.env === "test" ? "warn" : "info", redact: ["req.headers.authorization", "req.headers.cookie"] } : false,
     genReqId: () => crypto.randomUUID(),
+    // Derrière le relais HTTPS du serveur en ligne : l'adresse IP du membre vient de X-Forwarded-For.
+    trustProxy: process.env.TRUST_PROXY === "true",
   }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);

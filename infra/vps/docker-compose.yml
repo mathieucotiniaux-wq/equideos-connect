@@ -1,0 +1,59 @@
+# Démo en ligne, en accès privé (serveur loué par Mathieu). Installée et mise à jour par install.sh.
+#   https://demo.<domaine>   application (téléphone ou ordinateur)
+#   https://crc.<domaine>    back-office du service client ; courriels de démo sur /mail/
+# Chaque personne a son propre accès (identifiant + mot de passe) devant le site : voir acces.sh.
+name: equideos-vps
+x-app: &app
+  image: equideos-demo
+  restart: unless-stopped
+  environment:
+    NODE_ENV: development
+    DATABASE_URL: postgres://equideos_app:dev_app@db:5432/equideos_dev
+    DATABASE_OWNER_URL: postgres://equideos_owner:dev_owner@db:5432/equideos_dev
+    COOKIE_SECURE: "true"
+    TRUST_PROXY: "true"
+    APP_URL: https://demo.${DOMAIN}
+    SMTP_URL: smtp://mailpit:1025
+    PUSH_ENABLED: "false"
+services:
+  db:
+    image: postgis/postgis:16-3.5
+    restart: unless-stopped
+    environment: { POSTGRES_USER: postgres, POSTGRES_PASSWORD: postgres }
+    volumes:
+      - data:/var/lib/postgresql/data
+      - ../init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d equideos_dev"]
+      interval: 3s
+      retries: 40
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    environment: { MP_WEBROOT: /mail/ }
+  api:
+    <<: *app
+    command: sh -c "cd apps/api && npx tsx src/db/migrate.ts && npx tsx src/db/seed.ts --if-empty && npx tsx src/server.ts"
+    depends_on: { db: { condition: service_healthy } }
+  worker:
+    <<: *app
+    command: sh -c "sleep 20 && cd apps/api && npx tsx src/worker.ts"
+    depends_on: { db: { condition: service_healthy } }
+  web:
+    <<: *app
+    command: node infra/demo/serve.mjs apps/mobile/dist 8081
+  backoffice:
+    <<: *app
+    command: node infra/demo/serve.mjs apps/backoffice/dist 5173
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment: { DOMAIN: "${DOMAIN}" }
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./acces:/etc/caddy/acces:ro
+      - caddy-data:/data
+volumes:
+  data:
+  caddy-data:
